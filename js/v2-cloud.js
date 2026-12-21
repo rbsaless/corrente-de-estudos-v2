@@ -128,7 +128,10 @@
   }
   function getSession() {
     var s = readJson(SESSION_KEY);
-    return s && s.access_token && s.user && s.user.id ? s : null;
+    // A sessão recém-chegada do link/Google ainda não tem user (vem null
+    // no retorno); quem preenche é ensureUser(). Exigir user.id aqui
+    // descartava a sessão logo após o login.
+    return s && s.access_token ? s : null;
   }
   function getMeta() {
     return readJson(META_KEY) || {};
