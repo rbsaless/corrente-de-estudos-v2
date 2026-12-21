@@ -308,6 +308,14 @@ test("sendMagicLink rejeita e-mail inválido e falta de configuração", async (
   );
 });
 
+test("relógio do aparelho (idl.last) não conta como mudança", () => {
+  const a = { subjects: [], idl: { on: true, last: 1000, aw: null } };
+  const b = { subjects: [], idl: { on: true, last: 9999, aw: null } };
+  assert.equal(D.canonicalHash(a), D.canonicalHash(b));
+  const c = { subjects: [], idl: { on: true, last: 9999, aw: { s: 5000 } } };
+  assert.notEqual(D.canonicalHash(a), D.canonicalHash(c));
+});
+
 Promise.all(pending)
   .then(() => {
     console.log("\n" + passed + " testes passaram.");
