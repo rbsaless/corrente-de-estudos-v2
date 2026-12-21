@@ -365,15 +365,21 @@
         remoteHash: rh,
             baseHash: meta.baseHash || null,
           });
-      // Diferença só de representação (resumos iguais) não é conflito:
-      // aplica a versão do banco e segue, sem perguntar ao usuário.
-      if (
-        decision.action === "conflict" &&
-        remoteState &&
-        JSON.stringify(D.summarize(S)) ===
-          JSON.stringify(D.summarize(remoteState))
-      )
-        decision = { action: "pull", reason: "resumos-iguais" };
+      // Conflito com mudança local recente (ex.: acabou de ligar o
+      // Ocupado/Fora): a versão mais nova vence, sem perguntar e sem
+      // apagar a mudança que a pessoa acabou de fazer.
+      if (decision.action === "conflict" && remoteState) {
+        var localAt = meta.localUpdatedAt
+          ? Date.parse(meta.localUpdatedAt)
+          : 0;
+        var remoteAt = remote && remote.updated_at
+          ? Date.parse(remote.updated_at)
+          : 0;
+        if (meta.dirty && localAt && localAt >= remoteAt)
+          decision = { action: "push", reason: "local-mais-novo" };
+        else if (!meta.dirty && remoteAt)
+          decision = { action: "pull", reason: "banco-mais-novo" };
+      }
       var localEmpty = !S.subjects || S.subjects.length === 0;
       if (decision.action === "conflict" && localEmpty && remoteState)
         decision = { action: "pull", reason: "aparelho-vazio" };
