@@ -413,9 +413,22 @@
         setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
       } else {
         pendingConflict = { remote: remote, remoteState: remoteState, remoteHash: rh, localHash: lh };
+        var localCanon = D.canonicalState(S);
+        var diffKeys = Object.keys(
+          Object.assign({}, localCanon, remoteState)
+        ).filter(function (k) {
+          return (
+            JSON.stringify(localCanon[k]) !== JSON.stringify(remoteState[k])
+          );
+        });
         setStatus(
           "⚠ Conflito: este aparelho e o banco têm versões diferentes. " +
-            "Nada foi sobrescrito. Escolha abaixo qual versão manter."
+            "Nada foi sobrescrito. Escolha abaixo qual versão manter. " +
+            "(Diferenças: " +
+            (diffKeys.join(", ") || "nenhuma visível") +
+            " · revisão do banco " +
+            ((remote && remote.revision) || "?") +
+            ")"
         );
         if (options.explicit && typeof askConfirm === "function") {
           var keepLocal = await askConfirm({
