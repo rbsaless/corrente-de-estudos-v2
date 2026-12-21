@@ -7,6 +7,13 @@ documento é para ativar a sincronização online gratuita com Supabase
 > O caminho escolhido é o **login por e-mail (magic link, sem senha)**.
 > Login com Google continua possível no código, mas é opção futura e
 > não é necessário para usar o banco.
+>
+> **Projeto ativo (2026-12-21):** `corrente-de-estudos-v2`, plano Free,
+> região South America (São Paulo), tabela `corrente_state` criada com
+> RLS e as 4 policies, provedor de e-mail/magic link ativado e URLs do
+> app publicado cadastradas. A URL pública do projeto e a chave
+> publishable já estão em `js/v2-config.js`. As seções abaixo ficam
+> como registro de como reproduzir a configuração.
 
 ## 1. Criar o projeto
 

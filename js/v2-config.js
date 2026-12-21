@@ -15,7 +15,9 @@
    regras RLS do banco. NUNCA cole aqui a chave "service_role" — ela
    ignora todas as regras e deve ficar só em servidor. */
 window.CE_V2_CONFIG = {
-  supabaseUrl: "", // ex.: "https://abcdefgh.supabase.co"
-  supabaseAnonKey: "", // chave anon public (não é a service_role)
+  supabaseUrl: "https://htijugcethvjdvtxtayq.supabase.co",
+  // Chave pública (publishable, equivalente atual à anon public).
+  // Quem protege os dados são as regras RLS do banco.
+  supabaseAnonKey: "sb_publishable_kQCU1m8GmLIbxFnyXN8ORg_6-xDl99r",
   table: "corrente_state",
 };
