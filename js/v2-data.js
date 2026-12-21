@@ -380,6 +380,49 @@
     return { action: "conflict", reason: "sem-base-comum" };
   }
 
+
+  /* Merge do conflito só de cobrança automática de ociosidade.
+     Se local e remoto diferem apenas em idl/lz/ch, mas o Ocupado/Fora
+     (idl.aw) local difere do remoto, o usuário ligou/desligou a pausa
+     enquanto o outro lado cobrava ociosidade sozinho. Pull puro apagaria
+     o toggle; push puro apagaria a cobrança. O mesclado parte do remoto
+     (cobrança preservada) com o idl.aw local. Retorna null quando não é
+     esse caso (diferença fora de idl/lz/ch, ou aw igual dos dois lados). */
+  function mergeIdleConflict(localState, remoteState, baseAw) {
+    // baseAw é o idl.aw da última versão comum (meta.baseAw). Sem ele
+    // não dá para distinguir "usuário ligou/desligou aqui" de "este
+    // aparelho está desatualizado": nesse caso não mescla.
+    var local = canonicalState(localState);
+    var remote = canonicalState(remoteState);
+    var idleKeys = { idl: 1, lz: 1, ch: 1 };
+    var diff = Object.keys(Object.assign({}, local, remote)).filter(
+      function (k) {
+        return JSON.stringify(local[k]) !== JSON.stringify(remote[k]);
+      }
+    );
+    if (!diff.length) return null;
+    if (!diff.every(function (k) { return idleKeys[k]; })) return null;
+    var localAw = local.idl && typeof local.idl === "object" ? local.idl.aw : undefined;
+    var remoteAw = remote.idl && typeof remote.idl === "object" ? remote.idl.aw : undefined;
+    if (JSON.stringify(localAw || null) === JSON.stringify(remoteAw || null))
+      return null;
+    if (baseAw === undefined) return null;
+    // Toggle só vale se mudou neste aparelho desde a versão comum; se o
+    // aw local é o da base, quem mudou foi o banco (pull resolve). Se os
+    // dois lados mudaram o aw, é conflito de verdade, sem merge.
+    if (JSON.stringify(localAw || null) === JSON.stringify(baseAw || null))
+      return null;
+    if (JSON.stringify(remoteAw || null) !== JSON.stringify(baseAw || null))
+      return null;
+    var merged = JSON.parse(JSON.stringify(remote));
+    if (!merged.idl || typeof merged.idl !== "object") merged.idl = {};
+    merged.idl.aw = localAw ? JSON.parse(JSON.stringify(localAw)) : null;
+    // Ligar Ocupado/Fora zera a rotina (rt) no aparelho; manter um rt
+    // remoto antigo faria a rotina voltar a cobrar por cima da pausa.
+    if (merged.idl.aw) merged.idl.rt = null;
+    return merged;
+  }
+
   function makeExport(state, images) {
     var normalized = normalizeState(state).state;
     delete normalized._imgs;
@@ -401,6 +444,7 @@
     canonicalHash: canonicalHash,
     canonicalState: canonicalState,
     decideSync: decideSync,
+    mergeIdleConflict: mergeIdleConflict,
     makeExport: makeExport,
     validImageDataUrl: validImageDataUrl,
   };

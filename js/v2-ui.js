@@ -19,6 +19,7 @@
   var applyingRemote = false;
   var syncTimer = null;
   var syncing = false;
+  var syncQueued = false;
   var pendingConflict = null;
   var statusText = "Modo local. Seus dados ficam neste aparelho.";
   var sessionInfo = null;
@@ -327,13 +328,20 @@
       });
     }, 2500);
   }
+  function isRevisionConflict(e) {
+    return !!(e && (e.revisionConflict || e.code === "revision-conflict"));
+  }
   async function syncNow(options) {
     options = options || {};
     if (!CLOUD || !CLOUD.isConfigured()) {
       setStatus("Modo local. Banco online ainda não configurado.");
       return { action: "local" };
     }
-    if (syncing) return { action: "busy" };
+    if (syncing) {
+      // Não perder o pedido: roda de novo ao terminar a rodada atual.
+      syncQueued = true;
+      return { action: "busy", queued: true };
+    }
     if (!navigator.onLine) {
       setStatus("Sem internet. A sincronização fica pendente neste aparelho.");
       return { action: "offline" };
@@ -352,111 +360,195 @@
         refreshPanel();
         return { action: "login" };
       }
-      var remote = await CLOUD.fetchRemote(session);
-      var meta = CLOUD.getMeta();
-      var lh = localHash();
-      var remoteState = remote
-        ? D.normalizeState(remote.state).state
-        : null;
-      var rh = remoteState ? D.canonicalHash(remoteState) : null;
-      var decision =
-        rh && meta.remoteHash === rh && lh === meta.baseHash
-          ? { action: "none", reason: "ja-aplicado-neste-aparelho" }
-          : D.decideSync({
-        localHash: lh,
-        remoteHash: rh,
-            baseHash: meta.baseHash || null,
-          });
-      // Conflito com mudança local recente (ex.: acabou de ligar o
-      // Ocupado/Fora): a versão mais nova vence, sem perguntar e sem
-      // apagar a mudança que a pessoa acabou de fazer.
-      if (decision.action === "conflict" && remoteState) {
-        var localAt = meta.localUpdatedAt
-          ? Date.parse(meta.localUpdatedAt)
-          : 0;
-        var remoteAt = remote && remote.updated_at
-          ? Date.parse(remote.updated_at)
-          : 0;
-        if (meta.dirty && localAt && localAt >= remoteAt)
-          decision = { action: "push", reason: "local-mais-novo" };
-        else if (!meta.dirty && remoteAt)
-          decision = { action: "pull", reason: "banco-mais-novo" };
-      }
-      var localEmpty = !S.subjects || S.subjects.length === 0;
-      if (decision.action === "conflict" && localEmpty && remoteState)
-        decision = { action: "pull", reason: "aparelho-vazio" };
-
-      if (decision.action === "none") {
-        CLOUD.setMeta({
-          baseHash: lh,
-          remoteHash: rh,
-          revision: remote.revision || meta.revision || 0,
-          dirty: false,
-          lastSyncAt: new Date().toISOString(),
-        });
-        pendingConflict = null;
-        setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
-      } else if (decision.action === "pull") {
-        await applyState(remoteState, { reason: "antes-de-baixar-do-banco" });
-        CLOUD.setMeta({
-          baseHash: localHash(),
-          remoteHash: rh,
-          revision: remote.revision || 0,
-          dirty: false,
-          lastSyncAt: new Date().toISOString(),
-        });
-        pendingConflict = null;
-        setStatus("Dados do banco aplicados neste aparelho ✓");
-      } else if (decision.action === "push") {
-        var revision = Math.max(meta.revision || 0, (remote && remote.revision) || 0) + 1;
-        var saved = await CLOUD.pushRemote(session, D.canonicalState(S), revision);
-        CLOUD.setMeta({
-          baseHash: lh,
-          remoteHash: lh,
-          revision: (saved && saved.revision) || revision,
-          dirty: false,
-          lastSyncAt: new Date().toISOString(),
-        });
-        pendingConflict = null;
-        setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
-      } else {
-        pendingConflict = { remote: remote, remoteState: remoteState, remoteHash: rh, localHash: lh };
-        var localCanon = D.canonicalState(S);
-        var diffKeys = Object.keys(
-          Object.assign({}, localCanon, remoteState)
-        ).filter(function (k) {
-          return (
-            JSON.stringify(localCanon[k]) !== JSON.stringify(remoteState[k])
+      // Loop de tentativas: escrita atrasada (CAS recusado), mudança
+      // local durante a busca ou durante a gravação fazem reler o banco
+      // e decidir de novo, em vez de sobrescrever ou aplicar por cima.
+      for (var attempt = 0; attempt < 3; attempt++) {
+        var hashAtStart = localHash();
+        var remote = await CLOUD.fetchRemote(session);
+        var meta = CLOUD.getMeta();
+        var lh = localHash();
+        var remoteState = remote
+          ? D.normalizeState(remote.state).state
+          : null;
+        var remoteCanon = remoteState ? D.canonicalState(remoteState) : null;
+        var rh = remoteCanon ? D.hashState(remoteCanon) : null;
+        var decision =
+          rh && meta.remoteHash === rh && lh === meta.baseHash
+            ? { action: "none", reason: "ja-aplicado-neste-aparelho" }
+            : D.decideSync({
+                localHash: lh,
+                remoteHash: rh,
+                baseHash: meta.baseHash || null,
+              });
+        // O aparelho aberto e ocioso cobra ociosidade sozinho (idl/lz/ch)
+        // a cada tick. Se o banco avançou (ex.: Ocupado/Fora ligado no
+        // outro aparelho) e a diferença local é só essa cobrança
+        // automática, baixa a versão do banco em vez de sobrescrevê-la.
+        // Se o Ocupado/Fora local difere do remoto, mescla: cobrança do
+        // banco + toggle deste aparelho, gravado com CAS.
+        var mergedState = null;
+        if (decision.action === "conflict" && remoteState) {
+          mergedState = D.mergeIdleConflict(
+            S,
+            remoteState,
+            "baseAw" in meta ? meta.baseAw : undefined
           );
-        });
-        setStatus(
-          "⚠ Conflito: este aparelho e o banco têm versões diferentes. " +
-            "Nada foi sobrescrito. Escolha abaixo qual versão manter. " +
-            "(Diferenças: " +
-            (diffKeys.join(", ") || "nenhuma visível") +
-            " · revisão do banco " +
-            ((remote && remote.revision) || "?") +
-            ")"
-        );
-        if (options.explicit && typeof askConfirm === "function") {
-          var keepLocal = await askConfirm({
-            title: "Enviar para o banco?",
-            text:
-              "O banco tem uma versão diferente da deste aparelho. " +
-              "Enviar agora substitui a versão do banco pela daqui.",
-            lines: [
-              "Versão do banco: " + fmtDate(remote && remote.updated_at),
-              "O estado anterior deste aparelho já está guardado como backup.",
-            ],
-            okLabel: "Substituir o banco",
-          });
-          if (keepLocal) return await resolveConflict("local");
+          if (mergedState) {
+            decision = { action: "merge", reason: "cobranca-e-ocupado" };
+          } else {
+            var localCanon0 = D.canonicalState(S);
+            var diff0 = Object.keys(
+              Object.assign({}, localCanon0, remoteCanon)
+            ).filter(function (k) {
+              return (
+                JSON.stringify(localCanon0[k]) !==
+                JSON.stringify(remoteCanon[k])
+              );
+            });
+            var idleKeys = { idl: 1, lz: 1, ch: 1 };
+            var localAw0 =
+              S.idl && typeof S.idl === "object" ? S.idl.aw || null : null;
+            var remoteAw0 =
+              remoteCanon.idl && typeof remoteCanon.idl === "object"
+                ? remoteCanon.idl.aw || null
+                : null;
+            var bothToggled =
+              "baseAw" in meta &&
+              JSON.stringify(localAw0) !== JSON.stringify(meta.baseAw || null) &&
+              JSON.stringify(remoteAw0) !== JSON.stringify(meta.baseAw || null) &&
+              JSON.stringify(localAw0) !== JSON.stringify(remoteAw0);
+            if (
+              !bothToggled &&
+              diff0.length &&
+              diff0.every(function (k) {
+                return idleKeys[k];
+              })
+            )
+              decision = { action: "pull", reason: "so-cobranca-automatica" };
+            else if (!meta.dirty)
+              decision = { action: "pull", reason: "banco-mais-novo" };
+          }
         }
+        var localEmpty = !S.subjects || S.subjects.length === 0;
+        if (decision.action === "conflict" && localEmpty && remoteState)
+          decision = { action: "pull", reason: "aparelho-vazio" };
+
+        if (decision.action === "none") {
+          if (localHash() !== lh) continue;
+          CLOUD.setMeta({
+            baseHash: lh,
+            remoteHash: rh,
+            revision: remote.revision || meta.revision || 0,
+            baseAw: remoteCanon.idl ? remoteCanon.idl.aw || null : null,
+            dirty: false,
+            lastSyncAt: new Date().toISOString(),
+          });
+          pendingConflict = null;
+          setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
+        } else if (decision.action === "pull") {
+          // Mudou neste aparelho durante a busca (ex.: ligou
+          // Ocupado/Fora): não aplicar o banco por cima; reler e decidir.
+          if (lh !== hashAtStart || localHash() !== lh) continue;
+          await applyState(remoteState, { reason: "antes-de-baixar-do-banco" });
+          CLOUD.setMeta({
+            baseHash: localHash(),
+            remoteHash: rh,
+            revision: remote.revision || 0,
+            baseAw: remoteCanon.idl ? remoteCanon.idl.aw || null : null,
+            dirty: false,
+            lastSyncAt: new Date().toISOString(),
+          });
+          pendingConflict = null;
+          setStatus("Dados do banco aplicados neste aparelho ✓");
+        } else if (decision.action === "push" || decision.action === "merge") {
+          // Snapshot e hash capturados juntos: é exatamente isto que vai
+          // para o banco, mesmo se o estado mudar durante a gravação.
+          var snapshot =
+            decision.action === "merge"
+              ? mergedState
+              : D.canonicalState(S);
+          var snapHash = D.hashState(snapshot);
+          var revision = (remote ? remote.revision || 0 : 0) + 1;
+          var saved;
+          try {
+            saved = await CLOUD.pushRemote(
+              session,
+              snapshot,
+              revision,
+              remote ? remote.revision : null
+            );
+          } catch (e) {
+            if (isRevisionConflict(e)) continue;
+            throw e;
+          }
+          var changedDuringPush = localHash() !== lh;
+          if (decision.action === "merge" && !changedDuringPush) {
+            await applyState(snapshot, { reason: "antes-de-aplicar-mescla" });
+          }
+          CLOUD.setMeta({
+            baseHash: snapHash,
+            remoteHash: snapHash,
+            revision: (saved && saved.revision) || revision,
+            baseAw: snapshot.idl ? snapshot.idl.aw || null : null,
+            // Só limpa o pendente se nada mudou durante a gravação.
+            dirty: changedDuringPush,
+            lastSyncAt: new Date().toISOString(),
+          });
+          pendingConflict = null;
+          setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
+          if (changedDuringPush) scheduleSync();
+        } else {
+          pendingConflict = { remote: remote, remoteState: remoteState, remoteHash: rh, localHash: lh };
+          var localCanon = D.canonicalState(S);
+          var diffKeys = Object.keys(
+            Object.assign({}, localCanon, remoteCanon)
+          ).filter(function (k) {
+            return (
+              JSON.stringify(localCanon[k]) !== JSON.stringify(remoteCanon[k])
+            );
+          });
+          setStatus(
+            "⚠ Conflito: este aparelho e o banco têm versões diferentes. " +
+              "Nada foi sobrescrito. Escolha abaixo qual versão manter. " +
+              "(Diferenças: " +
+              (diffKeys.join(", ") || "nenhuma visível") +
+              " · revisão do banco " +
+              ((remote && remote.revision) || "?") +
+              ")"
+          );
+          if (options.explicit && typeof askConfirm === "function") {
+            var keepLocal = await askConfirm({
+              title: "Enviar para o banco?",
+              text:
+                "O banco tem uma versão diferente da deste aparelho. " +
+                "Enviar agora substitui a versão do banco pela daqui.",
+              lines: [
+                "Versão do banco: " + fmtDate(remote && remote.updated_at),
+                "O estado anterior deste aparelho já está guardado como backup.",
+              ],
+              okLabel: "Substituir o banco",
+            });
+            if (keepLocal) return await resolveConflict("local");
+          }
+        }
+        refreshPanel();
+        return decision;
       }
+      // Três rodadas sem conseguir fechar (banco mudando sem parar):
+      // mantém pendente e tenta de novo em seguida, sem sobrescrever.
+      setStatus("Sincronização pendente: o banco mudou durante a gravação. Tentando de novo…");
+      scheduleSync();
       refreshPanel();
-      return decision;
+      return { action: "retry", reason: "banco-mudou-durante-gravacao" };
     } finally {
       syncing = false;
+      if (syncQueued) {
+        syncQueued = false;
+        syncNow(options).catch(function (e) {
+          setStatus("Sincronização pendente: " + e.message);
+        });
+      }
     }
   }
   async function resolveConflict(which) {
@@ -464,6 +556,12 @@
     var session = await CLOUD.currentSession();
     if (!session) throw new Error("Entre com seu e-mail para resolver o conflito.");
     if (which === "remote") {
+      // Se este aparelho mudou depois que o conflito apareceu, não
+      // aplicar o banco por cima: sincronizar de novo e redecidir.
+      if (localHash() !== pendingConflict.localHash) {
+        pendingConflict = null;
+        return syncNow({ explicit: true });
+      }
       await applyState(pendingConflict.remoteState, {
         reason: "antes-de-resolver-conflito-com-banco",
       });
@@ -471,21 +569,46 @@
         baseHash: localHash(),
         remoteHash: pendingConflict.remoteHash,
         revision: pendingConflict.remote.revision || 0,
+        baseAw:
+          pendingConflict.remoteState.idl
+            ? pendingConflict.remoteState.idl.aw || null
+            : null,
         dirty: false,
         lastSyncAt: new Date().toISOString(),
       });
       setStatus("Versão do banco mantida ✓");
     } else {
-      var revision = ((pendingConflict.remote && pendingConflict.remote.revision) || 0) + 1;
-      await CLOUD.pushRemote(session, D.canonicalState(S), revision);
+      var snapshot = D.canonicalState(S);
+      var snapHash = D.hashState(snapshot);
+      var lhBefore = localHash();
+      var expected = pendingConflict.remote
+        ? pendingConflict.remote.revision
+        : null;
+      var revision = (expected || 0) + 1;
+      var saved;
+      try {
+        saved = await CLOUD.pushRemote(session, snapshot, revision, expected);
+      } catch (e) {
+        if (isRevisionConflict(e)) {
+          // Banco avançou depois do conflito: reler e mostrar de novo,
+          // sem sobrescrever a versão nova.
+          pendingConflict = null;
+          setStatus("O banco mudou de novo; conferindo a versão atual…");
+          return syncNow({ explicit: true });
+        }
+        throw e;
+      }
+      var changedDuringPush = localHash() !== lhBefore;
       CLOUD.setMeta({
-        baseHash: localHash(),
-        remoteHash: localHash(),
-        revision: revision,
-        dirty: false,
+        baseHash: snapHash,
+        remoteHash: snapHash,
+        revision: (saved && saved.revision) || revision,
+        baseAw: snapshot.idl ? snapshot.idl.aw || null : null,
+        dirty: changedDuringPush,
         lastSyncAt: new Date().toISOString(),
       });
       setStatus("Versão deste aparelho enviada ao banco ✓");
+      if (changedDuringPush) scheduleSync();
     }
     pendingConflict = null;
     refreshPanel();

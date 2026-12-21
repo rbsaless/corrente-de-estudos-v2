@@ -24,6 +24,20 @@ funcionalidades.
   testes). O `README.md` voltou a fazer parte do projeto (não é mais
   ignorado pelo Git).
 
+### Corrigido (sincronização, ainda não publicado)
+
+- Escrita no banco com compare-and-swap por `revision` (PATCH filtrando
+  `user_id` e a revision lida): escrita atrasada não sobrescreve mais
+  mudança nova; em caso de recusa, o app relê o banco e decide de novo
+  (até 3 rodadas). Pull não é aplicado se o estado local mudou durante
+  a busca, o push grava um snapshot consistente e só limpa o pendente
+  se nada mudou durante a gravação, e pedidos de sincronização durante
+  uma rodada em andamento são enfileirados.
+- Conflito só de cobrança automática de ociosidade (idl/lz/ch) com
+  Ocupado/Fora alterado neste aparelho desde a última versão comum
+  (`meta.baseAw`) é mesclado: cobrança do banco + toggle local, sem
+  perder nenhum dos dois. Aparelho desatualizado não vence o banco.
+
 ### Segurança
 
 - JSON importado tratado como não confiável: limite de tamanho,

@@ -352,7 +352,22 @@
     );
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
-  async function pushRemote(session, state, revision) {
+  function revisionConflictError() {
+    var err = new Error(
+      "O banco mudou durante a gravação; nada foi sobrescrito."
+    );
+    err.code = "revision-conflict";
+    err.revisionConflict = true;
+    return err;
+  }
+  /* Gravação com compare-and-swap por revision: se já existe linha,
+     PATCH filtrando user_id E a revision lida. Se o banco avançou no
+     meio (outro aparelho, outra aba ou escrita atrasada), o PATCH volta
+     0 linhas e nada é sobrescrito — quem chama relê e decide de novo.
+     Sem linha remota (expectedRevision null), insert normal; se outra
+     gravação criou a linha no meio, o insert falha e vira o mesmo
+     sinal de conflito de revision. */
+  async function pushRemote(session, state, revision, expectedRevision) {
     var payload = JSON.stringify(state);
     if (payload.length > MAX_CLOUD_BYTES)
       throw new Error(
@@ -360,21 +375,45 @@
           Math.round(payload.length / 1048576) +
           " MB). Use o backup JSON/Google Drive para as imagens e tente de novo."
       );
-    var rows = await request(restUrl("?on_conflict=user_id"), {
-      method: "POST",
-      headers: headers(session, {
-        Prefer: "resolution=merge-duplicates,return=representation",
-      }),
-      body: JSON.stringify({
-        user_id: session.user.id,
-        state: state,
-        revision: revision,
-        updated_at: new Date().toISOString(),
-      }),
+    var body = JSON.stringify({
+      state: state,
+      revision: revision,
+      updated_at: new Date().toISOString(),
     });
+    var rows;
+    if (expectedRevision == null) {
+      try {
+        rows = await request(restUrl(""), {
+          method: "POST",
+          headers: headers(session, { Prefer: "return=representation" }),
+          body: JSON.stringify(
+            Object.assign({ user_id: session.user.id }, JSON.parse(body))
+          ),
+        });
+      } catch (e) {
+        if (e && (e.status === 409 || e.status === 400))
+          throw revisionConflictError();
+        throw e;
+      }
+    } else {
+      rows = await request(
+        restUrl(
+          "?user_id=eq." +
+            encodeURIComponent(session.user.id) +
+            "&revision=eq." +
+            encodeURIComponent(expectedRevision)
+        ),
+        {
+          method: "PATCH",
+          headers: headers(session, { Prefer: "return=representation" }),
+          body: body,
+        }
+      );
+      if (!Array.isArray(rows) || !rows.length)
+        throw revisionConflictError();
+    }
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
-
   return {
     config: config,
     isConfigured: isConfigured,

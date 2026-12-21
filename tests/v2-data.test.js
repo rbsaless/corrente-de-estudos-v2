@@ -316,6 +316,84 @@ test("relógio do aparelho (idl.last) não conta como mudança", () => {
   assert.notEqual(D.canonicalHash(a), D.canonicalHash(c));
 });
 
+
+test("merge de cobrança automática preserva Ocupado/Fora e cobrança", () => {
+  const local = {
+    subjects: [],
+    idl: { on: true, last: 2000, aw: { s: 1500 }, rt: null, log: [] },
+    lz: { bal: 10, led: [] },
+    ch: { adj: {} },
+  };
+  const remote = {
+    subjects: [],
+    idl: { on: true, last: 1900, aw: null, rt: { n: "rotina", e: 9999 }, log: [{ a: 1, b: 2 }] },
+    lz: { bal: 4, led: [{ t: "idle" }] },
+    ch: { adj: { "2026-12-21": -5 } },
+  };
+  const merged = D.mergeIdleConflict(local, remote, null);
+  assert.ok(merged);
+  assert.deepStrictEqual(merged.idl.aw, { s: 1500 });
+  assert.strictEqual(merged.idl.rt, null);
+  assert.deepStrictEqual(merged.idl.log, [{ a: 1, b: 2 }]);
+  assert.strictEqual(merged.lz.bal, 4);
+  assert.deepStrictEqual(merged.ch.adj, { "2026-12-21": -5 });
+  // Desligar (voltei) também vence a cobrança remota.
+  const back = D.mergeIdleConflict(remote, Object.assign({}, local, {
+    idl: Object.assign({}, local.idl, { log: [{ a: 1, b: 2 }] }),
+    lz: remote.lz, ch: remote.ch,
+  }), { s: 1500 });
+  assert.ok(back);
+  assert.strictEqual(back.idl.aw, null);
+  // aw igual dos dois lados: não é merge, é pull da cobrança.
+  assert.strictEqual(D.mergeIdleConflict(remote, remote, null), null);
+  // Diferença fora de idl/lz/ch: conflito de verdade, sem merge.
+  const other = Object.assign({}, remote, { subjects: [{ id: "s1" }] });
+  assert.strictEqual(D.mergeIdleConflict(local, other, null), null);
+  // Aparelho desatualizado (aw local = aw da base) não vence o banco.
+  assert.strictEqual(D.mergeIdleConflict(remote, local, null), null);
+  // Sem base conhecida, não mescla.
+  assert.strictEqual(D.mergeIdleConflict(local, remote), null);
+  // Os dois lados ligaram em horários diferentes: conflito, sem merge.
+  const remoteOn = JSON.parse(JSON.stringify(remote));
+  remoteOn.idl.aw = { s: 1800 };
+  assert.strictEqual(D.mergeIdleConflict(local, remoteOn, null), null);
+});
+
+test("pushRemote usa CAS por revision e recusa escrita atrasada", async () => {
+  const calls = [];
+  const realFetch = global.fetch;
+  try {
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return { ok: true, status: 200, text: async () => "[]" };
+    };
+    const session = { access_token: "t", user: { id: "user-1" } };
+    // Revision lida não é mais a do banco: PATCH volta 0 linhas.
+    await assert.rejects(
+      () => CLOUD.pushRemote(session, { subjects: [] }, 295, 291),
+      (e) => e.code === "revision-conflict" && e.revisionConflict === true
+    );
+    assert.strictEqual(calls[0].options.method, "PATCH");
+    assert.match(calls[0].url, /user_id=eq\.user-1&revision=eq\.291/);
+    assert.strictEqual(calls[0].options.headers.Prefer, "return=representation");
+    // Sem linha remota: insert normal, sem on_conflict.
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return {
+        ok: true,
+        status: 201,
+        text: async () => JSON.stringify([{ revision: 1 }]),
+      };
+    };
+    const saved = await CLOUD.pushRemote(session, { subjects: [] }, 1, null);
+    assert.strictEqual(saved.revision, 1);
+    assert.strictEqual(calls[1].options.method, "POST");
+    assert.doesNotMatch(calls[1].url, /on_conflict/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
 Promise.all(pending)
   .then(() => {
     console.log("\n" + passed + " testes passaram.");
