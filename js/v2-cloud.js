@@ -414,6 +414,34 @@
     }
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
+  /* Registro separado do Ocupado/Fora (corrente_presence): só muda no
+     clique. Erro aqui (ex.: tabela ainda não criada) é lançado para quem
+     chama degradar com segurança, sem quebrar a sincronização principal. */
+  function presenceUrl(query) {
+    var c = config();
+    return c.url + "/rest/v1/corrente_presence" + (query || "");
+  }
+  async function fetchPresence(session) {
+    var rows = await request(
+      presenceUrl("?select=user_id,aw_since,updated_at&limit=1"),
+      { headers: headers(session) }
+    );
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  }
+  async function pushPresence(session, awSinceMs) {
+    var rows = await request(presenceUrl("?on_conflict=user_id"), {
+      method: "POST",
+      headers: headers(session, {
+        Prefer: "resolution=merge-duplicates,return=representation",
+      }),
+      body: JSON.stringify({
+        user_id: session.user.id,
+        aw_since: awSinceMs ? new Date(awSinceMs).toISOString() : null,
+        updated_at: new Date().toISOString(),
+      }),
+    });
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  }
   return {
     config: config,
     isConfigured: isConfigured,
@@ -434,6 +462,8 @@
     logout: logout,
     fetchRemote: fetchRemote,
     pushRemote: pushRemote,
+    fetchPresence: fetchPresence,
+    pushPresence: pushPresence,
     getMeta: getMeta,
     setMeta: setMeta,
     SESSION_KEY: SESSION_KEY,

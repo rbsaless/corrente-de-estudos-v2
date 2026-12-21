@@ -908,6 +908,9 @@ function idCharge(a, n) {
 function idTick(quiet) {
   const d = idCfg();
   if (!d.on) return;
+  // Presença separada: se o Ocupado/Fora do banco pode ter mudado,
+  // ler antes de cobrar; a cobrança deste tick fica para o próximo.
+  if (window.CE_V2_PRESENCE && CE_V2_PRESENCE.needsRefresh()) return;
   const n = Date.now();
   if (!d.last) {
     d.last = n;
@@ -1048,6 +1051,7 @@ document.addEventListener("click", (e) => {
     d.on = false;
     d.rt = null;
     d.aw = null;
+    if (window.CE_V2_PRESENCE) CE_V2_PRESENCE.toggle(null);
   } else if (a === "cfg") {
     d.lr = Math.max(0, idN(v("id-lr"), 60));
     d.xr = Math.max(0, idN(v("id-xr"), 100));
@@ -1072,6 +1076,7 @@ document.addEventListener("click", (e) => {
     d.rt = { n: nm, s: n, e: end };
     d.aw = null;
     d.last = n;
+    if (window.CE_V2_PRESENCE) CE_V2_PRESENCE.toggle(null);
   } else if (a === "psadd") {
     const pa = v("ps-a"),
       pb = v("ps-b");
@@ -1101,6 +1106,8 @@ document.addEventListener("click", (e) => {
       d.rt = null;
     }
     d.last = n;
+    if (window.CE_V2_PRESENCE)
+      CE_V2_PRESENCE.toggle(d.aw ? d.aw.s : null);
   } else if (a === "chg") {
     const x = new Date(v("cr-a")).getTime(),
       y = new Date(v("cr-b")).getTime();

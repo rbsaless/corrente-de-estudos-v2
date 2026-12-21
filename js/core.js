@@ -5,7 +5,20 @@ const DIAS=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 let RK={},S=load(),showArch=false,showNoImp=false,tmSel='',tmLast=0,sel=COLORS[0],popId=null,tab='topics',filt='all',calM=null,calSel=null,calSub=null,calV=(()=>{try{return localStorage.getItem('corrente-cal-view')==='week'?'week':'month'}catch(e){return'month'}})(),calW=null,wkScroll=null;
 
 function load(){try{const d=JSON.parse(localStorage.getItem(K));if(d&&Array.isArray(d.subjects))return d}catch(e){}return{subjects:[]}}
-function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){toast('Não foi possível salvar neste navegador. Use o backup.')}}
+/* Proteção entre abas: cada aba tem seu S em memória, mas todas dividem o
+   localStorage. RAW é o bruto que esta aba viu por último; se outra aba
+   gravou algo mais novo, fresh() recarrega S e save() se recusa a gravar
+   por cima (era assim que uma aba esquecida apagava o Ocupado/Fora). */
+let RAW;try{RAW=localStorage.getItem(K)}catch(e){RAW=null}
+function fresh(){let cur;try{cur=localStorage.getItem(K)}catch(e){return true}
+ if(cur===RAW)return true;RAW=cur;S=load();return false}
+function rawSync(){try{RAW=localStorage.getItem(K)}catch(e){}}
+window.fresh=fresh;window.__correnteRawSync=rawSync;
+function save(){if(!fresh())return false;
+ try{const t=JSON.stringify(S);localStorage.setItem(K,t);RAW=t;return true}
+ catch(e){toast('Não foi possível salvar neste navegador. Use o backup.');return false}}
+window.addEventListener('storage',e=>{if(e.key===K&&!fresh()){
+ if(window.NT)NT.reload();if(typeof render==='function')render()}});
 const $=s=>document.querySelector(s);
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p2=n=>String(n).padStart(2,'0');

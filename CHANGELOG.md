@@ -33,6 +33,18 @@ funcionalidades.
 
 ### Corrigido (sincronização, ainda não publicado)
 
+- Proteção entre abas: aba desatualizada não salva mais por cima de
+  outra aba do mesmo navegador (`fresh()` em `js/core.js`, listener
+  `storage`); era um caminho que apagava o Ocupado/Fora.
+- Ocupado/Fora em registro separado de presença
+  (`corrente_presence`): só muda no clique, fora do estado
+  sincronizado (`canonicalState` exclui `idl.aw`, `applyState`
+  preserva o aw local); clique offline fica pendente e é enviado ao
+  reconectar, antes de ler a presença. Sem a tabela, degrada sem
+  quebrar o app nem a sincronização principal.
+- Diferença só de cobrança automática ignora `stk.bal` (saldo
+  derivado); merge/baseAw removidos por não terem mais função.
+
 - Escrita no banco com compare-and-swap por `revision` (PATCH filtrando
   `user_id` e a revision lida): escrita atrasada não sobrescreve mais
   mudança nova; em caso de recusa, o app relê o banco e decide de novo

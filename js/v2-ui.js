@@ -79,6 +79,7 @@
         S = next;
         try {
           localStorage.setItem("corrente-estudos-v1", JSON.stringify(S));
+          if (window.__correnteRawSync) window.__correnteRawSync();
         } catch (e) {}
       } else {
         S = next;
@@ -165,10 +166,14 @@
     }
     if (options.images) await restoreImages(options.images);
     var keepLast = S && S.idl ? S.idl.last : null;
+    // Ocupado/Fora vem do registro de presença, nunca do estado baixado.
+    var keepAw = S && S.idl && S.idl.aw ? S.idl.aw : null;
     applyingRemote = true;
     try {
       S = D.normalizeState(state).state;
       if (keepLast && S.idl && !S.idl.last) S.idl.last = keepLast;
+      if (S.idl && typeof S.idl === "object") S.idl.aw = keepAw;
+      else if (keepAw) S.idl = { aw: keepAw };
       delete S._imgs;
       if (typeof migrate === "function") migrate();
       save();
@@ -310,6 +315,118 @@
     }
   }
 
+
+  /* ---------- presença separada (Ocupado/Fora) ---------- */
+  var PRESENCE_PENDING_KEY = "corrente-v2-presence-pending";
+  var presenceLastAttempt = 0;
+  var presenceSyncing = false;
+  var presenceOk = false;
+  function currentAwMs() {
+    return S && S.idl && S.idl.aw && S.idl.aw.s ? S.idl.aw.s : null;
+  }
+  function readPendingPresence() {
+    try {
+      return JSON.parse(localStorage.getItem(PRESENCE_PENDING_KEY) || "null");
+    } catch (e) { return null; }
+  }
+  function writePendingPresence(awMs) {
+    try {
+      if (awMs === undefined)
+        localStorage.removeItem(PRESENCE_PENDING_KEY);
+      else
+        localStorage.setItem(
+          PRESENCE_PENDING_KEY,
+          JSON.stringify({ aw_since: awMs, at: Date.now() })
+        );
+    } catch (e) {}
+  }
+  function applyPresence(awMs) {
+    if (!S.idl || typeof S.idl !== "object") S.idl = {};
+    var cur = currentAwMs();
+    if (cur === awMs) return false;
+    S.idl.aw = awMs ? { s: awMs } : null;
+    if (awMs) S.idl.rt = null;
+    S.idl.last = Date.now();
+    applyingRemote = true;
+    try { save(); } finally { applyingRemote = false; }
+    if (typeof render === "function") render();
+    return true;
+  }
+  async function pushPresenceNow(awMs) {
+    if (!CLOUD || !CLOUD.isConfigured() || !navigator.onLine) {
+      writePendingPresence(awMs);
+      return false;
+    }
+    try {
+      var session = await CLOUD.currentSession();
+      if (!session) { writePendingPresence(awMs); return false; }
+      await CLOUD.pushPresence(session, awMs);
+      writePendingPresence(undefined);
+      CLOUD.setMeta({ presenceSeeded: true });
+      return true;
+    } catch (e) {
+      // Tabela ausente/erro de rede: guarda pendente e degrada sem
+      // quebrar o app nem a sincronização principal.
+      writePendingPresence(awMs);
+      return false;
+    }
+  }
+  async function syncPresence() {
+    if (!CLOUD || !CLOUD.isConfigured() || presenceSyncing) return false;
+    if (!navigator.onLine) return false;
+    presenceSyncing = true;
+    presenceLastAttempt = Date.now();
+    try {
+      var session = await CLOUD.currentSession();
+      if (!session) { presenceOk = false; return false; }
+      // Pendente (clique offline) vai antes de ler, para a leitura não
+      // sobrescrever o clique do usuário.
+      var pending = readPendingPresence();
+      if (pending) {
+        await CLOUD.pushPresence(session, pending.aw_since || null);
+        writePendingPresence(undefined);
+        CLOUD.setMeta({ presenceSeeded: true });
+        applyPresence(pending.aw_since || null);
+        presenceOk = true;
+        return true;
+      }
+      var row = await CLOUD.fetchPresence(session);
+      if (!row) {
+        // Migração: sem linha de presença, semeia uma vez a partir do
+        // aw local atual (pode ser null, criando a linha).
+        if (!CLOUD.getMeta().presenceSeeded) {
+          await CLOUD.pushPresence(session, currentAwMs());
+          CLOUD.setMeta({ presenceSeeded: true });
+        }
+        presenceOk = true;
+        return true;
+      }
+      CLOUD.setMeta({ presenceSeeded: true });
+      applyPresence(row.aw_since ? Date.parse(row.aw_since) : null);
+      presenceOk = true;
+      return true;
+    } catch (e) {
+      presenceOk = false;
+      return false;
+    } finally {
+      presenceSyncing = false;
+    }
+  }
+  window.CE_V2_PRESENCE = {
+    toggle: function (awMs) { pushPresenceNow(awMs || null); },
+    refresh: function () { syncPresence(); },
+    /* idTick pergunta antes de cobrar: se a presença está velha e dá
+       para ler agora, adia a cobrança deste tick e lê primeiro. */
+    needsRefresh: function () {
+      if (!CLOUD || !CLOUD.isConfigured() || !navigator.onLine) return false;
+      // Sem sessão/sem tabela (presenceOk falso), nunca adiar a cobrança.
+      if (!presenceOk && !readPendingPresence()) return false;
+      if (Date.now() - presenceLastAttempt < 10000) return false;
+      syncPresence();
+      return true;
+    },
+  };
+
   /* ---------- sincronização ---------- */
   function localHash() {
     return D.canonicalHash(S);
@@ -323,6 +440,7 @@
     if (!CLOUD || !CLOUD.isConfigured()) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(function () {
+      syncPresence();
       syncNow({}).catch(function (e) {
         setStatus("Sincronização pendente: " + e.message);
       });
@@ -366,6 +484,8 @@
       for (var attempt = 0; attempt < 3; attempt++) {
         var hashAtStart = localHash();
         var remote = await CLOUD.fetchRemote(session);
+        // Outra aba gravou algo mais novo: recarregar e decidir de novo.
+        if (window.fresh && !fresh()) continue;
         var meta = CLOUD.getMeta();
         var lh = localHash();
         var remoteState = remote
@@ -381,55 +501,17 @@
                 remoteHash: rh,
                 baseHash: meta.baseHash || null,
               });
-        // O aparelho aberto e ocioso cobra ociosidade sozinho (idl/lz/ch)
-        // a cada tick. Se o banco avançou (ex.: Ocupado/Fora ligado no
-        // outro aparelho) e a diferença local é só essa cobrança
-        // automática, baixa a versão do banco em vez de sobrescrevê-la.
-        // Se o Ocupado/Fora local difere do remoto, mescla: cobrança do
-        // banco + toggle deste aparelho, gravado com CAS.
-        var mergedState = null;
-        if (decision.action === "conflict" && remoteState) {
-          mergedState = D.mergeIdleConflict(
-            S,
-            remoteState,
-            "baseAw" in meta ? meta.baseAw : undefined
-          );
-          if (mergedState) {
-            decision = { action: "merge", reason: "cobranca-e-ocupado" };
-          } else {
-            var localCanon0 = D.canonicalState(S);
-            var diff0 = Object.keys(
-              Object.assign({}, localCanon0, remoteCanon)
-            ).filter(function (k) {
-              return (
-                JSON.stringify(localCanon0[k]) !==
-                JSON.stringify(remoteCanon[k])
-              );
-            });
-            var idleKeys = { idl: 1, lz: 1, ch: 1 };
-            var localAw0 =
-              S.idl && typeof S.idl === "object" ? S.idl.aw || null : null;
-            var remoteAw0 =
-              remoteCanon.idl && typeof remoteCanon.idl === "object"
-                ? remoteCanon.idl.aw || null
-                : null;
-            var bothToggled =
-              "baseAw" in meta &&
-              JSON.stringify(localAw0) !== JSON.stringify(meta.baseAw || null) &&
-              JSON.stringify(remoteAw0) !== JSON.stringify(meta.baseAw || null) &&
-              JSON.stringify(localAw0) !== JSON.stringify(remoteAw0);
-            if (
-              !bothToggled &&
-              diff0.length &&
-              diff0.every(function (k) {
-                return idleKeys[k];
-              })
-            )
-              decision = { action: "pull", reason: "so-cobranca-automatica" };
-            else if (!meta.dirty)
-              decision = { action: "pull", reason: "banco-mais-novo" };
-          }
-        }
+        // Diferença só de cobrança automática (idl/lz/ch, stk.bal
+        // ignorado): pull seguro, pois o Ocupado/Fora vive na presença
+        // separada e applyState preserva o aw local.
+        if (
+          decision.action === "conflict" &&
+          remoteState &&
+          D.isIdleOnlyDiff(S, remoteState)
+        )
+          decision = { action: "pull", reason: "so-cobranca-automatica" };
+        else if (decision.action === "conflict" && !meta.dirty)
+          decision = { action: "pull", reason: "banco-mais-novo" };
         var localEmpty = !S.subjects || S.subjects.length === 0;
         if (decision.action === "conflict" && localEmpty && remoteState)
           decision = { action: "pull", reason: "aparelho-vazio" };
@@ -440,7 +522,6 @@
             baseHash: lh,
             remoteHash: rh,
             revision: remote.revision || meta.revision || 0,
-            baseAw: remoteCanon.idl ? remoteCanon.idl.aw || null : null,
             dirty: false,
             lastSyncAt: new Date().toISOString(),
           });
@@ -455,19 +536,15 @@
             baseHash: localHash(),
             remoteHash: rh,
             revision: remote.revision || 0,
-            baseAw: remoteCanon.idl ? remoteCanon.idl.aw || null : null,
             dirty: false,
             lastSyncAt: new Date().toISOString(),
           });
           pendingConflict = null;
           setStatus("Dados do banco aplicados neste aparelho ✓");
-        } else if (decision.action === "push" || decision.action === "merge") {
+        } else if (decision.action === "push") {
           // Snapshot e hash capturados juntos: é exatamente isto que vai
           // para o banco, mesmo se o estado mudar durante a gravação.
-          var snapshot =
-            decision.action === "merge"
-              ? mergedState
-              : D.canonicalState(S);
+          var snapshot = D.canonicalState(S);
           var snapHash = D.hashState(snapshot);
           var revision = (remote ? remote.revision || 0 : 0) + 1;
           var saved;
@@ -483,14 +560,10 @@
             throw e;
           }
           var changedDuringPush = localHash() !== lh;
-          if (decision.action === "merge" && !changedDuringPush) {
-            await applyState(snapshot, { reason: "antes-de-aplicar-mescla" });
-          }
           CLOUD.setMeta({
             baseHash: snapHash,
             remoteHash: snapHash,
             revision: (saved && saved.revision) || revision,
-            baseAw: snapshot.idl ? snapshot.idl.aw || null : null,
             // Só limpa o pendente se nada mudou durante a gravação.
             dirty: changedDuringPush,
             lastSyncAt: new Date().toISOString(),
@@ -505,7 +578,8 @@
             Object.assign({}, localCanon, remoteCanon)
           ).filter(function (k) {
             return (
-              JSON.stringify(localCanon[k]) !== JSON.stringify(remoteCanon[k])
+              D.cmpIdleValue(k, localCanon[k]) !==
+              D.cmpIdleValue(k, remoteCanon[k])
             );
           });
           setStatus(
@@ -569,10 +643,6 @@
         baseHash: localHash(),
         remoteHash: pendingConflict.remoteHash,
         revision: pendingConflict.remote.revision || 0,
-        baseAw:
-          pendingConflict.remoteState.idl
-            ? pendingConflict.remoteState.idl.aw || null
-            : null,
         dirty: false,
         lastSyncAt: new Date().toISOString(),
       });
@@ -603,7 +673,6 @@
         baseHash: snapHash,
         remoteHash: snapHash,
         revision: (saved && saved.revision) || revision,
-        baseAw: snapshot.idl ? snapshot.idl.aw || null : null,
         dirty: changedDuringPush,
         lastSyncAt: new Date().toISOString(),
       });
@@ -837,7 +906,7 @@
     save = function () {
       var r = originalSave.apply(this, arguments);
       try {
-        markDirty();
+        if (r !== false) markDirty();
       } catch (e) {}
       return r;
     };
@@ -852,8 +921,13 @@
   }
   window.addEventListener("online", function () {
     setStatus("Internet de volta. Verificando sincronização…");
+    syncPresence();
     scheduleSync();
   });
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) syncPresence();
+  });
+  setInterval(function () { syncPresence(); }, 15000);
   window.addEventListener("offline", function () {
     setStatus("Sem internet. Você pode continuar usando; sincroniza depois.");
   });

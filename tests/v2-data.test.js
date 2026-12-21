@@ -7,17 +7,19 @@ const CLOUD = require("../js/v2-cloud.js");
 
 let passed = 0;
 const pending = [];
+let asyncChain = Promise.resolve();
 function test(name, fn) {
-  const result = fn();
-  if (result && typeof result.then === "function") {
-    pending.push(
-      result.then(() => {
-        passed++;
-        console.log("ok - " + name);
-      })
-    );
+  // Testes assíncronos rodam em série: vários mockam global.fetch.
+  const maybeAsync = fn.constructor.name === "AsyncFunction";
+  if (maybeAsync) {
+    asyncChain = asyncChain.then(fn).then(() => {
+      passed++;
+      console.log("ok - " + name);
+    });
+    pending.push(asyncChain);
     return;
   }
+  const result = fn();
   passed++;
   console.log("ok - " + name);
 }
@@ -312,51 +314,120 @@ test("relógio do aparelho (idl.last) não conta como mudança", () => {
   const a = { subjects: [], idl: { on: true, last: 1000, aw: null } };
   const b = { subjects: [], idl: { on: true, last: 9999, aw: null } };
   assert.equal(D.canonicalHash(a), D.canonicalHash(b));
+  // Ocupado/Fora vive na presença separada: fora do hash sincronizado.
   const c = { subjects: [], idl: { on: true, last: 9999, aw: { s: 5000 } } };
-  assert.notEqual(D.canonicalHash(a), D.canonicalHash(c));
+  assert.equal(D.canonicalHash(a), D.canonicalHash(c));
+  assert.strictEqual(D.canonicalState(c).idl.aw, undefined);
 });
 
 
-test("merge de cobrança automática preserva Ocupado/Fora e cobrança", () => {
+test("diferença só de cobrança automática, ignorando stk.bal", () => {
   const local = {
     subjects: [],
     idl: { on: true, last: 2000, aw: { s: 1500 }, rt: null, log: [] },
     lz: { bal: 10, led: [] },
     ch: { adj: {} },
+    stk: { bal: { "2026-12-20": 30 }, since: "2026-01-01" },
   };
   const remote = {
     subjects: [],
-    idl: { on: true, last: 1900, aw: null, rt: { n: "rotina", e: 9999 }, log: [{ a: 1, b: 2 }] },
+    idl: { on: true, last: 1900, aw: null, rt: null, log: [{ a: 1, b: 2 }] },
     lz: { bal: 4, led: [{ t: "idle" }] },
     ch: { adj: { "2026-12-21": -5 } },
+    stk: { bal: { "2026-12-20": 12 }, since: "2026-01-01" },
   };
-  const merged = D.mergeIdleConflict(local, remote, null);
-  assert.ok(merged);
-  assert.deepStrictEqual(merged.idl.aw, { s: 1500 });
-  assert.strictEqual(merged.idl.rt, null);
-  assert.deepStrictEqual(merged.idl.log, [{ a: 1, b: 2 }]);
-  assert.strictEqual(merged.lz.bal, 4);
-  assert.deepStrictEqual(merged.ch.adj, { "2026-12-21": -5 });
-  // Desligar (voltei) também vence a cobrança remota.
-  const back = D.mergeIdleConflict(remote, Object.assign({}, local, {
-    idl: Object.assign({}, local.idl, { log: [{ a: 1, b: 2 }] }),
-    lz: remote.lz, ch: remote.ch,
-  }), { s: 1500 });
-  assert.ok(back);
-  assert.strictEqual(back.idl.aw, null);
-  // aw igual dos dois lados: não é merge, é pull da cobrança.
-  assert.strictEqual(D.mergeIdleConflict(remote, remote, null), null);
-  // Diferença fora de idl/lz/ch: conflito de verdade, sem merge.
+  // Só cobrança (idl/lz/ch) + stk.bal derivado: pull seguro.
+  assert.strictEqual(D.isIdleOnlyDiff(local, remote), true);
+  // stk fora do bal diferente: não é só cobrança.
+  const otherStk = JSON.parse(JSON.stringify(remote));
+  otherStk.stk.since = "2026-02-01";
+  assert.strictEqual(D.isIdleOnlyDiff(local, otherStk), false);
+  // Diferença fora de idl/lz/ch: conflito de verdade.
   const other = Object.assign({}, remote, { subjects: [{ id: "s1" }] });
-  assert.strictEqual(D.mergeIdleConflict(local, other, null), null);
-  // Aparelho desatualizado (aw local = aw da base) não vence o banco.
-  assert.strictEqual(D.mergeIdleConflict(remote, local, null), null);
-  // Sem base conhecida, não mescla.
-  assert.strictEqual(D.mergeIdleConflict(local, remote), null);
-  // Os dois lados ligaram em horários diferentes: conflito, sem merge.
-  const remoteOn = JSON.parse(JSON.stringify(remote));
-  remoteOn.idl.aw = { s: 1800 };
-  assert.strictEqual(D.mergeIdleConflict(local, remoteOn, null), null);
+  assert.strictEqual(D.isIdleOnlyDiff(local, other), false);
+  // Sem diferença: não é caso de pull de cobrança.
+  assert.strictEqual(D.isIdleOnlyDiff(remote, remote), false);
+});
+
+test("presença separada: push/fetch e degradação sem tabela", async () => {
+  const calls = [];
+  const realFetch = global.fetch;
+  const session = { access_token: "tok", user: { id: "user-1" } };
+  try {
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return {
+        ok: true, status: 200,
+        text: async () => JSON.stringify([
+          { user_id: "user-1", aw_since: "2026-12-21T19:00:00.000Z" },
+        ]),
+      };
+    };
+    const row = await CLOUD.pushPresence(session, Date.parse("2026-12-21T19:00:00.000Z"));
+    assert.strictEqual(row.aw_since, "2026-12-21T19:00:00.000Z");
+    assert.match(calls[0].url, /corrente_presence\?on_conflict=user_id/);
+    assert.strictEqual(calls[0].options.method, "POST");
+    assert.match(calls[0].options.headers.Prefer, /merge-duplicates/);
+    assert.strictEqual(JSON.parse(calls[0].options.body).aw_since,
+      "2026-12-21T19:00:00.000Z");
+    // Desligar grava null.
+    await CLOUD.pushPresence(session, null);
+    assert.strictEqual(JSON.parse(calls[1].options.body).aw_since, null);
+    const fetched = await CLOUD.fetchPresence(session);
+    assert.strictEqual(fetched.user_id, "user-1");
+    // Tabela ausente: erro lançado para quem chama degradar.
+    global.fetch = async () => ({
+      ok: false, status: 404,
+      text: async () => JSON.stringify({ message: "relation does not exist" }),
+    });
+    await assert.rejects(() => CLOUD.fetchPresence(session), /does not exist/);
+    await assert.rejects(() => CLOUD.pushPresence(session, 123), /does not exist/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test("duas abas: aba desatualizada não sobrescreve o Ocupado/Fora", () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const code = fs.readFileSync(__dirname + "/../js/core.js", "utf8");
+  const store = new Map();
+  const localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+  store.set("corrente-estudos-v1",
+    JSON.stringify({ subjects: [], idl: { on: true, aw: null } }));
+  function makeTab() {
+    const listeners = {};
+    const sandbox = {
+      localStorage, console,
+      window: { addEventListener: (ev, fn) => { listeners[ev] = fn; } },
+      toast: () => {},
+    };
+    sandbox.window.localStorage = localStorage;
+    vm.createContext(sandbox);
+    vm.runInContext(code, sandbox);
+    return { sandbox, listeners };
+  }
+  const A = makeTab();
+  const B = makeTab();
+  // Aba A liga o ocupado e salva.
+  vm.runInContext("S.idl.aw={s:1500}; save()", A.sandbox);
+  assert.strictEqual(
+    JSON.parse(store.get("corrente-estudos-v1")).idl.aw.s, 1500);
+  // Aba B, desatualizada, tenta salvar o estado velho (tick de ociosidade).
+  const saved = vm.runInContext("S.idl.last=9999; save()", B.sandbox);
+  assert.strictEqual(saved, false);
+  assert.strictEqual(
+    JSON.parse(store.get("corrente-estudos-v1")).idl.aw.s, 1500);
+  // Depois do fresh(), B enxerga o ocupado de A.
+  assert.strictEqual(vm.runInContext("S.idl.aw.s", B.sandbox), 1500);
+  // Save normal da aba atual continua gravando.
+  const ok = vm.runInContext("S.idl.last=10000; save()", B.sandbox);
+  assert.strictEqual(ok, true);
+  assert.strictEqual(
+    JSON.parse(store.get("corrente-estudos-v1")).idl.last, 10000);
 });
 
 test("pushRemote usa CAS por revision e recusa escrita atrasada", async () => {
