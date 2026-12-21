@@ -24,6 +24,13 @@ funcionalidades.
   testes). O `README.md` voltou a fazer parte do projeto (não é mais
   ignorado pelo Git).
 
+### Removido
+
+- Encerramento do Ocupado/Fora com horário retroativo ("Esqueceu de
+  clicar? ... Voltei às ..."): removido visual e logicamente, a pedido
+  do Rômulo. O botão principal "Estou ocupado/fora" / "Voltei
+  (encerrar)" continua, assim como o encerramento retroativo da rotina.
+
 ### Corrigido (sincronização, ainda não publicado)
 
 - Escrita no banco com compare-and-swap por `revision` (PATCH filtrando

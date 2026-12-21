@@ -1003,7 +1003,7 @@ function idHtml() {
   return `<div class="mgs" id="idsec"><h2>🔻 Cobrança de ociosidade</h2>${pl}<div class="lzbig" id="idlive" style="font-size:1.1rem">${idState()}</div>
  <div class="mgf"><h3 style="margin:10px 0 4px;font-size:1rem">Rotina com término</h3>${rtBox}
  ${idPsList()}
- <h3 style="margin:14px 0 4px;font-size:1rem">Ocupado/Fora</h3><p class="sub" style="margin:0 0 6px">Pausa a cobrança até você voltar.</p><button class="btn" data-ix="aw">${d.aw ? "✅ Voltei (encerrar)" : "🚶 Estou ocupado/fora"}</button>${d.aw ? `<p class="sub" style="margin:10px 0 4px">Esqueceu de clicar? Informe a hora em que você realmente voltou. O tempo entre essa hora e agora é cobrado como ociosidade.</p><div class="mgr"><label>Voltei às<input type="datetime-local" id="aw-x" value="${idDL(Date.now())}"></label></div><button class="btn" data-ix="awx">Encerrar com horário retroativo</button>` : ""}
+ <h3 style="margin:14px 0 4px;font-size:1rem">Ocupado/Fora</h3><p class="sub" style="margin:0 0 6px">Pausa a cobrança até você voltar.</p><button class="btn" data-ix="aw">${d.aw ? "✅ Voltei (encerrar)" : "🚶 Estou ocupado/fora"}</button>
  <h3 style="margin:14px 0 4px;font-size:1rem">Correção retroativa</h3><p class="sub" style="margin:0 0 6px">Devolve o lazer e o XP cobrados nesse intervalo (até 7 dias atrás).</p><div class="mgr"><label>De<input type="datetime-local" id="fx-a"></label><label>Até<input type="datetime-local" id="fx-b"></label></div><button class="btn" data-ix="fix">Corrigir período</button>
  <h3 style="margin:14px 0 4px;font-size:1rem">Cobrança retroativa</h3><p class="sub" style="margin:0 0 6px">O contrário da correção: cobra lazer e XP de um período passado em que você estava improdutivo, mas a cobrança estava pausada (pausa, rotina ou Ocupado/Fora esquecidos). Até 7 dias atrás. Trechos já cobrados e horários de estudo planejado são pulados automaticamente.</p><div class="mgr"><label>De<input type="datetime-local" id="cr-a"></label><label>Até<input type="datetime-local" id="cr-b"></label><label>Motivo (opcional)<input type="text" id="cr-n" maxlength="60" placeholder="ex.: almoço esquecido"></label></div><button class="btn" data-ix="chg">Cobrar período</button>
  <h3 style="margin:14px 0 4px;font-size:1rem">Ajustes</h3><div class="mgr"><label>Lazer perdido por hora ociosa (min)<input type="number" id="id-lr" min="0" max="600" step="5" value="${d.lr}"></label><label>XP perdido por hora ociosa sem lazer<input type="number" id="id-xr" min="0" max="1000" step="10" value="${d.xr}"></label></div>
@@ -1131,9 +1131,9 @@ document.addEventListener("click", (e) => {
       `Cobrança retroativa: −${lzN(r.lz)} de lazer${r.xp > 0 ? ` e −${Math.round(r.xp)} XP` : ""} (${hh(r.m)}).`,
     );
     return;
-  } else if (a === "awx" || a === "rtxr") {
-    const o = a === "awx" ? d.aw : d.rt,
-      x0 = new Date(v(a === "awx" ? "aw-x" : "rt-x")).getTime();
+  } else if (a === "rtxr") {
+    const o = d.rt,
+      x0 = new Date(v("rt-x")).getTime();
     if (!o || !(x0 >= o.s) || x0 > n) {
       toast(
         "Horário inválido: precisa ser depois do início (" +
@@ -1143,10 +1143,7 @@ document.addEventListener("click", (e) => {
       return;
     }
     const x = Math.max(x0, n - 7 * 864e5),
-      nm =
-        a === "awx"
-          ? "Ocupado/Fora encerrado retroativamente"
-          : (o.n || "Rotina") + " encerrada retroativamente",
+      nm = (o.n || "Rotina") + " encerrada retroativamente",
       P = idRetro(x, n, "", false);
     if (P.lz > 0 || P.xp > 0) {
       if (
@@ -1156,8 +1153,7 @@ document.addEventListener("click", (e) => {
       )
         return;
     }
-    if (a === "awx") d.aw = null;
-    else d.rt = null;
+    d.rt = null;
     d.last = n;
     idRetro(x, n, nm, true);
     toast(
