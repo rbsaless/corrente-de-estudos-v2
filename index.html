@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>⛓️ Corrente de Estudos v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css?v=4">
+<link rel="stylesheet" href="css/paginas-metas.css?v=4">
+<link rel="stylesheet" href="css/calendario-etapas.css">
+<link rel="stylesheet" href="css/lost.css">
+<link rel="stylesheet" href="css/lumi.css">
+<link rel="stylesheet" href="css/planejador.css">
+<link rel="stylesheet" href="css/notas.css?v=3">
+<link rel="stylesheet" href="css/awards.css">
+<link rel="stylesheet" href="css/calendario-gcal.css?v=2">
+<link rel="stylesheet" href="css/configuracoes.css">
+<link rel="stylesheet" href="css/temas.css">
+<link rel="stylesheet" href="css/fantasma-risco.css?v=1">
+<link rel="stylesheet" href="css/modo-prova.css?v=1">
+<link rel="stylesheet" href="css/responsive-v2.css?v=1">
+<script>try{var l=localStorage.getItem("ce_layout");if(l)document.documentElement.setAttribute("data-layout",l)}catch(e){}</script>
+<style id="layout-sidebar">
+:root{--sd-w:244px;--rail-w:64px;--sd-bd:color-mix(in srgb,currentColor 14%,transparent);--sd-bg:color-mix(in srgb,currentColor 5%,var(--bg,Canvas))}
+#side{position:fixed;z-index:50;display:flex;box-sizing:border-box;background:var(--sd-bg);backdrop-filter:blur(10px);scrollbar-width:thin}
+#side .tools{display:flex;margin:0;padding:0}
+#side .btn{margin:0;box-sizing:border-box}
+#sd-toggle,#sd-ov{display:none}
+#side .sd-home{display:none}
+html[data-layout="drawer"] #side .sd-home{display:flex;font-weight:700}
+header .tools{display:none}
+
+/* 1) LATERAL FIXA (padrão) */
+html[data-layout="sidebar"] body,html:not([data-layout]) body{padding-left:var(--sd-w)}
+html[data-layout="sidebar"] #side,html:not([data-layout]) #side{inset:0 auto 0 0;width:var(--sd-w);flex-direction:column;gap:6px;overflow-y:auto;border-right:1px solid var(--sd-bd);padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(16px + env(safe-area-inset-bottom,0px))}
+html[data-layout="sidebar"] #side .tools,html:not([data-layout]) #side .tools{flex-direction:column;gap:4px}
+html[data-layout="sidebar"] #side .btn,html:not([data-layout]) #side .btn{width:100%;justify-content:flex-start;text-align:left;white-space:normal}
+#side .sd-brand{font:800 1.15rem/1.2 "Bricolage Grotesque",system-ui,sans-serif;padding:4px 8px 10px}
+#side .sd-g{font-size:.68rem;letter-spacing:.09em;text-transform:uppercase;opacity:.55;font-weight:700;padding:12px 10px 4px}
+
+/* 2) BARRA SUPERIOR */
+html[data-layout="top"] body{padding-top:58px}
+html[data-layout="top"] #side{inset:0 0 auto 0;width:100%;flex-direction:row;align-items:center;gap:8px;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--sd-bd);padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
+html[data-layout="top"] #side .tools{flex-direction:row;gap:6px}
+html[data-layout="top"] #side .btn{width:auto;white-space:nowrap;flex:0 0 auto}
+html[data-layout="top"] #side .sd-g{display:none}
+
+/* 3) BARRA INFERIOR (estilo app) */
+html[data-layout="bottom"] body{padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))}
+html[data-layout="bottom"] #side{inset:auto 0 0 0;width:100%;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;border-top:1px solid var(--sd-bd);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+html[data-layout="bottom"] #side .sd-brand,html[data-layout="bottom"] #side .sd-g{display:none}
+html[data-layout="bottom"] #side .tools{flex-direction:row;gap:6px}
+html[data-layout="bottom"] #side .btn{width:auto;white-space:nowrap;flex:0 0 auto}
+
+/* 4) FAIXA DE ÍCONES (expande ao passar o mouse) */
+html[data-layout="rail"] body{padding-left:var(--rail-w)}
+html[data-layout="rail"] #side{inset:0 auto 0 0;width:var(--rail-w);flex-direction:column;overflow-x:hidden;overflow-y:auto;border-right:1px solid var(--sd-bd);padding:calc(12px + env(safe-area-inset-top,0px)) 8px 12px;transition:width .18s ease,box-shadow .18s}
+html[data-layout="rail"] #side:hover,html[data-layout="rail"] #side:focus-within{width:var(--sd-w);box-shadow:6px 0 24px rgba(0,0,0,.25)}
+html[data-layout="rail"] #side .tools{flex-direction:column;gap:4px}
+html[data-layout="rail"] #side .btn{width:100%;justify-content:flex-start;text-align:left;white-space:nowrap;overflow:hidden}
+html[data-layout="rail"] #side .sd-brand{white-space:nowrap;overflow:hidden}
+html[data-layout="rail"] #side .sd-g{height:1px;padding:0;margin:6px 8px;font-size:0;overflow:hidden;background:var(--sd-bd);opacity:1}
+html[data-layout="rail"] #side:hover .sd-g{height:auto;padding:10px 10px 4px;margin:0;font-size:.68rem;background:none;opacity:.55}
+
+/* 5) GAVETA (botão flutuante ☰) */
+html[data-layout="drawer"] #side{inset:0 auto 0 0;width:min(86vw,var(--sd-w));flex-direction:column;overflow-y:auto;border-right:1px solid var(--sd-bd);padding:calc(64px + env(safe-area-inset-top,0px)) 12px 16px;transform:translateX(-105%);transition:transform .22s ease;z-index:80}
+html[data-layout="drawer"].sd-open #side{transform:none;box-shadow:8px 0 30px rgba(0,0,0,.35)}
+html[data-layout="drawer"] #side .tools{flex-direction:column;gap:4px}
+html[data-layout="drawer"] #side .btn{width:100%;justify-content:flex-start;text-align:left;white-space:normal}
+html[data-layout="drawer"] #sd-toggle{display:flex;align-items:center;justify-content:center;position:fixed;z-index:90;top:calc(12px + env(safe-area-inset-top,0px));left:12px;width:44px;height:44px;border-radius:12px;border:1px solid var(--sd-bd);background:var(--sd-bg);color:inherit;font-size:1.3rem;cursor:pointer;backdrop-filter:blur(10px)}
+html[data-layout="drawer"] #sd-ov{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
+html[data-layout="drawer"] #sd-ov{display:block}
+html[data-layout="drawer"].sd-open #sd-ov{opacity:1;pointer-events:auto}
+html[data-layout="drawer"] .wrap{padding-top:56px}
+
+/* celular: laterais viram barra inferior */
+@media (max-width:860px){
+ html[data-layout="sidebar"] body,html:not([data-layout]) body,html[data-layout="rail"] body{padding-left:0;padding-top:0}
+ html[data-layout="sidebar"] #side,html:not([data-layout]) #side,html[data-layout="rail"] #side{inset:0 0 auto 0;width:100%;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--sd-bd);padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;position:sticky}
+ html[data-layout="sidebar"] #side:hover,html[data-layout="rail"] #side:hover{width:100%}
+ html[data-layout="sidebar"] #side .sd-brand,html[data-layout="sidebar"] #side .sd-g,html:not([data-layout]) #side .sd-brand,html:not([data-layout]) #side .sd-g,html[data-layout="rail"] #side .sd-brand,html[data-layout="rail"] #side .sd-g{display:none}
+ html[data-layout="sidebar"] #side .tools,html:not([data-layout]) #side .tools,html[data-layout="rail"] #side .tools{flex-direction:row;gap:6px}
+ html[data-layout="sidebar"] #side .btn,html:not([data-layout]) #side .btn,html[data-layout="rail"] #side .btn{width:auto;white-space:nowrap;flex:0 0 auto}
+}
+
+/* cartões de escolha de layout (Configurações) */
+#lay-cfg{margin:18px 0;padding:14px;border:1px solid var(--sd-bd);border-radius:14px}
+#lay-cfg h3{margin:0 0 4px}#lay-cfg p{margin:0 0 12px;opacity:.7;font-size:.9rem}
+#lay-cfg .lay-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#lay-cfg .lay-opt{display:flex;flex-direction:column;gap:8px;text-align:left;padding:10px;border-radius:12px;border:2px solid var(--sd-bd);background:none;color:inherit;font:inherit;cursor:pointer}
+#lay-cfg .lay-opt.on{border-color:currentColor;background:color-mix(in srgb,currentColor 8%,transparent)}
+#lay-cfg .lay-opt b{font-size:.95rem}#lay-cfg .lay-opt small{opacity:.7}
+#lay-cfg .pv{position:relative;height:56px;border-radius:8px;border:1px solid var(--sd-bd);overflow:hidden}
+#lay-cfg .pv i{position:absolute;background:color-mix(in srgb,currentColor 35%,transparent);border-radius:3px}
+
+#side .sd-grp{display:contents}
+#mn-ed{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(16px,env(safe-area-inset-top,0px)) 12px 24px}
+#mn-ed.on{display:flex}
+#mn-ed .mn-p{width:min(920px,100%);box-sizing:border-box;background:var(--sd-bg);border:1px solid var(--sd-bd);border-radius:16px;padding:16px;margin:auto 0}
+#mn-ed h2{margin:0 0 4px}#mn-ed .mn-hint{margin:0 0 14px;opacity:.7;font-size:.9rem}
+#mn-ed .mn-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+#mn-ed .mn-grp{border:1px solid var(--sd-bd);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+#mn-ed .mn-gh{display:flex;gap:4px;align-items:center}
+#mn-ed .mn-gh input{flex:1;min-width:0;font:inherit;font-weight:700;padding:6px 8px;border-radius:8px;border:1px solid var(--sd-bd);background:transparent;color:inherit}
+#mn-ed .mn-gh button{border:1px solid var(--sd-bd);background:transparent;color:inherit;border-radius:8px;padding:4px 7px;cursor:pointer}
+#mn-ed .mn-list{display:flex;flex-direction:column;gap:6px;min-height:44px;padding:4px;border-radius:8px;border:1px dashed var(--sd-bd)}
+#mn-ed .mn-chip{display:flex;align-items:center;gap:8px;padding:8px;border-radius:10px;background:color-mix(in srgb,currentColor 9%,transparent);user-select:none;-webkit-user-select:none}
+#mn-ed .mn-chip.drag{opacity:.55;outline:2px solid currentColor;pointer-events:none}
+#mn-ed .mn-h{cursor:grab;touch-action:none;padding:2px 6px;opacity:.7;font-size:1.1rem}
+#mn-ed .mn-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.92rem}
+#mn-ed .mn-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#side .sd-sub{font-size:.86em;opacity:.9;margin-left:14px;width:calc(100% - 14px)}
+#side .sd-sub.act{font-weight:700;box-shadow:inset 3px 0 0 currentColor}
+html[data-layout="top"] #side .sd-sub,html[data-layout="bottom"] #side .sd-sub{margin-left:0;width:auto}
+html[data-layout="rail"] #side:not(:hover):not(:focus-within) .sd-sub{display:none}
+@media (max-width:860px){#side .sd-sub{margin-left:0;width:auto}}
+/* 6) ORIGINAL: botões no cabeçalho da página inicial */
+html[data-layout="original"] #side,html[data-layout="original"] #sd-toggle,html[data-layout="original"] #sd-ov{display:none}
+html[data-layout="original"] body{padding:0}
+html[data-layout="original"] header .tools{display:flex}
+html[data-layout="original"] .tools .sd-grp{display:contents}
+html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .sd-home{display:none}
+</style>
+</head>
+<body>
+<aside id="side" aria-label="Menu principal">
+ <div class="sd-brand">📚 Corrente</div>
+ <nav class="tools">
+  <button data-k="home" class="btn sd-home" data-a="back">🏠 Início</button>
+  <div class="sd-g">Estudo</div>
+  <button data-k="rel" class="btn" data-a="nav" data-p="relatorio">📈 Relatório e Planejamento</button>
+  <button data-k="feed" class="btn" data-a="nav" data-p="feed">💡 Feed &amp; Coach</button>
+  <div class="sd-g">Jogo</div>
+  <button data-k="lazer" class="btn" data-a="nav" data-p="lazer">⏳ Banco de lazer</button>
+  <button data-k="ligas" class="btn" id="lg-btn" data-a="nav" data-p="ligas">🏅 Ligas</button>
+  <button data-k="loja" class="btn" data-a="nav" data-p="loja">🛒 Loja</button>
+  <button data-k="rec" class="btn" id="rec">🏆 Recordes</button>
+  <button data-k="lost" class="btn" data-a="nav" data-p="lost">☢️ Terminal Lost</button>
+  <div class="sd-g">Assistentes</div>
+  <button data-k="lumi" class="btn" data-a="nav" data-p="lumi"><span id="lm-ico" style="display:inline-flex;vertical-align:middle;margin-right:6px"></span>Lumi<span id="lm-bd" class="lm-bd" hidden></span></button>
+  <button data-k="lumiia" class="btn" data-a="nav" data-p="lumiia"><span id="lia-ico" style="display:inline-flex;vertical-align:middle;margin-right:6px"></span>Lumi IA</button>
+  <div class="sd-g">Sistema</div>
+  <button data-k="config" class="btn" data-a="nav" data-p="config">⚙️ Configurações</button>
+  <button data-k="theme" class="btn" id="theme" title="Alternar tema">🌓 Tema</button>
+  <button data-k="exp" class="btn" id="exp">💾 Salvar</button>
+  <button data-k="imp" class="btn" id="imp">📥 Importar backup</button>
+  <input type="file" id="file" accept=".json" hidden>
+ </nav>
+</aside>
+<button id="sd-toggle" type="button" aria-label="Abrir menu">☰</button>
+<div id="sd-ov"></div>
+<div class="wrap">
+<div id="home">
+<div id="gta-hero" aria-hidden="true"><img src="img/gta6/logo.png" alt="" loading="lazy"></div>
+<header>
+ <div>
+  <h1>⛓️ Corrente de Estudos</h1>
+  <div class="lvl" id="lvl"></div>
+  <div class="gst" id="gst"></div>
+  <div class="today" id="today"></div>
+  <div class="lzb" id="lzb"></div>
+  <p class="sub" id="sum"></p>
+ </div>
+</header>
+<div id="tm-home"><div class="add" id="tm" hidden></div></div>
+<div id="lzp"></div>
+<div id="chb"></div>
+<div id="panel"></div>
+
+
+<div id="htk"></div>
+
+</div>
+
+<div class="page" id="pg-relatorio" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1 id="rph">📈 Relatório e Planejamento</h1></div>
+ <section id="rp" aria-label="Relatório semanal"></section>
+<div id="rp-subj" hidden>
+<div class="add" role="group" aria-label="Nova matéria">
+ <input type="text" id="name" placeholder="Nova matéria (ex.: Inglês, Python)" maxlength="40" aria-label="Nome da matéria">
+ 
+ <div class="sw" id="sw"></div>
+ <button class="btn main" id="addBtn">Adicionar</button>
+</div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><button class="btn" id="arq" hidden></button><button class="btn" id="nimp" hidden></button></div>
+ <main class="grid" id="grid"></main>
+</div>
+<div id="rp-cal" hidden>
+ <div id="rvc"></div>
+ <div id="tm-cal-slot"></div>
+ <section class='cal' id='cal' aria-label='Calendário'></section>
+</div>
+<div id="rp-obj" hidden>
+ <div id="obj-metas" hidden><section id="mg" aria-label="Metas e goals"></section></div>
+ <div id="obj-desafio" hidden><section id="ch" aria-label="Sobrevivência da Corrente"></section></div>
+ <div id="obj-contratos" hidden><section id="cf-page" aria-label="Contratos de Foco e Modo Tudo ou Nada"></section></div>
+</div>
+<div id="rp-hist" hidden>
+ <section class='cal' id='dd' aria-label='Feitas do dia' style='margin-bottom:20px'></section>
+ <section class='cal' id='hist' aria-label='Histórico de estudos'></section>
+ <section class='cal' id='fc' aria-label='Foco e concentração' style='margin-top:20px'></section>
+</div>
+</div>
+
+<div class="page" id="pg-lazer" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1>⏳ Banco de lazer</h1></div>
+ <div class="tabs" id="lztabs" role="tablist" aria-label="Seções do banco de lazer" style="margin-bottom:16px"><button type="button" role="tab" data-lzt="bank" class="on">⏳ Banco</button><button type="button" role="tab" data-lzt="st">📊 Estatísticas</button></div>
+ <section id="lz" aria-label="Banco de tempo de lazer"></section>
+ <section id="lzst" aria-label="Estatísticas do banco de lazer" hidden></section>
+</div>
+
+<div class="page" id="pg-ligas" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1>🏅 Ligas semanais</h1></div>
+ <section id="lg" aria-label="Ligas semanais"></section>
+</div>
+
+<div class="page" id="pg-loja" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1>🛒 Loja</h1></div>
+ <section id="shp" aria-label="Loja e streak"></section>
+</div>
+
+
+<div class="page" id="pg-lost" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1>☢️ Terminal — Iniciativa Dharma</h1></div>
+ <div class="ls-clock" id="ls-clock" role="timer" aria-live="off"><div class="ls-grp" id="ls-m"></div><div class="ls-sep"></div><div class="ls-grp" id="ls-s"></div></div>
+ <div class="ls-pc"><div class="ls-body"><div class="ls-scr" id="ls-scr"></div><input id="ls-in" type="text" inputmode="text" autocomplete="off" aria-label="Digite o código" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none"><div class="ls-side"><div class="ls-vent"></div><div class="ls-st" id="ls-st"></div><div class="ls-ctl"><i class="ls-knob"></i><i class="ls-led"></i><i class="ls-sw"></i></div></div></div>
+ <div class="ls-key"><button class="ls-btn ex" id="ls-ex" type="button">EXECUTE</button><button class="ls-btn" id="ls-on" type="button"></button><button class="ls-btn" id="ls-mu" type="button" aria-label="Som"></button><button class="ls-btn" id="ls-ts" type="button">⏱ TESTE (5 MIN)</button><button class="ls-btn" id="ls-t1" type="button">⏱ TESTE (1 MIN)</button></div></div>
+ <p class="ls-info" id="ls-info"></p>
+ <details class="ls-info"><summary>🎵 Sons personalizados (da série)</summary><p>Escolha seus próprios arquivos de áudio. Ficam salvos neste navegador.</p><p>Som ambiente (em loop) <input type="file" accept="audio/*" data-ls="amb"></p><p>Contagem final (4 min) <input type="file" accept="audio/*" data-ls="cd"></p><p>Alarme de falha <input type="file" accept="audio/*" data-ls="alarm"></p><p>Ao apertar EXECUTE <input type="file" accept="audio/*" data-ls="exec"></p><p><button class="ls-btn" id="ls-rs" type="button">Voltar aos sons padrão</button></p></details>
+</div>
+<div class="page" id="pg-lumiia" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1><span id="lia-ico2" style="display:inline-flex;vertical-align:middle;margin-right:8px"></span>Lumi IA</h1></div>
+ <div class="lm-hd"><div class="lm-face" id="lia-face"></div><div><h2>Lumi IA</h2><small>Sua treinadora com inteligência artificial</small></div></div>
+ <section id="lia" aria-label="Lumi IA"></section>
+</div>
+
+<div class="page" id="pg-lumi" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1><span id="lm-ico2" style="display:inline-flex;vertical-align:middle;margin-right:8px"></span>Lumi</h1></div>
+ <div class="lm-hd"><div class="lm-face" id="lm-face"></div><div><h2>Lumi</h2><small id="lm-sub">Sua treinadora de estudo</small></div></div>
+ <p class="lm-st" id="lm-st"></p>
+ <details id="lm-ald" open style="margin:0 0 12px"><summary style="cursor:pointer;font-weight:700">🔔 Alertas da Lumi</summary><div id="lm-al" style="margin-top:8px"></div></details>
+ <details id="lm-insd" open style="margin:0 0 12px"><summary style="cursor:pointer;font-weight:700">🔬 Raio-X dos seus dados</summary><div id="lm-ins" style="margin-top:8px"></div></details>
+ <div class="lm-log" id="lm-log" aria-live="polite"></div>
+ <div class="lm-ch" id="lm-ch"></div>
+ <details id="lm-more" style="margin:0 0 10px"><summary style="cursor:pointer">💡 Mais perguntas e planos</summary><div id="lm-moreb"></div></details>
+ <div class="lm-in"><input type="text" id="lm-i" maxlength="300" placeholder="Fale com a Lumi: como você está?" autocomplete="off"><button class="btn main" id="lm-s" type="button">Enviar</button></div>
+ <details style="margin-top:12px;opacity:.8"><summary>Frases que a Lumi não entendeu</summary><div id="lm-u" style="font-size:.85rem;margin-top:6px"></div></details>
+</div>
+<div class="page" id="pg-feed" hidden> <!-- NOVO v20 -->
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1>💡 Feed &amp; Coach</h1></div>
+ <section id="coach-sec" aria-label="Coach de estudos"></section>
+ <section id="feed-sec" aria-label="Feed contínuo de aprendizados"></section>
+</div>
+<div class="page" id="pg-config" hidden>
+ <div class="ptop"><button class="btn" data-a="back" aria-label="Voltar para a tela inicial">← Início</button><h1>⚙️ Configurações</h1></div>
+ <section id="cfg" aria-label="Configurações do aplicativo"></section>
+</div>
+</div>
+
+<dialog id="dlg"><div class="dl" id="dlBody"></div></dialog>
+<dialog id="tdlg"><div class="dl" id="tdBody"></div></dialog>
+<dialog id="sdlg"><div class="dl" id="sBody"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/core.js?v=2"></script>
+<script src="js/contratos-feed.js"></script>
+<script src="js/painel-render.js?v=9"></script>
+<script src="js/semana-historico.js?v=6"></script>
+<script src="js/metas-provas.js?v=4"></script>
+<script src="js/corrente.js"></script>
+<script src="js/lazer-loja.js?v=3"></script>
+<script src="js/registro-foco.js?v=5"></script>
+<script src="js/relatorios.js?v=3"></script>
+<script src="js/plano.js?v=1"></script>
+<script src="js/resumo-extras.js"></script>
+<script src="js/projecao.js?v=2"></script>
+<script src="js/tarefas.js"></script>
+<script src="js/coach.js"></script>
+<script src="js/lost-terminal.js"></script>
+<script src="js/lazer-estatisticas.js?v=2"></script>
+<script src="js/ligas.js?v=2"></script>
+<!-- COLOQUE O LOJA-V2 AQUI (logo após ligas.js e antes de lumi.js) -->
+<script src="js/loja-v2.js"></script>
+<script src="js/loja-v3.js"></script>
+<script src="js/temas-loja.js"></script>
+<!-- NOVO BRAÇO DA APLICAÇÃO: ÁREA DA FACULDADE -->
+<script src="js/faculdade.js"></script>
+<script src="js/nivel-dificuldade.js"></script>
+<script src="js/como-funciona.js"></script>
+<script src="js/desafios-rapidos.js"></script>
+<script src="js/awards.js?v=2"></script>
+<script src="js/notas.js?v=2"></script>
+<script src="js/nuvem.js?v=1"></script>
+<script src="js/rotinas.js"></script>
+<script src="js/ligas-bots.js?v=2"></script>
+<script src="js/lumi.js"></script>
+<script src="js/lostaudio.js"></script>
+<script src="js/lumi-ia.js" defer></script>
+<script src="js/calendario-gcal.js"></script>
+<script src="js/atalhos.js"></script>
+<script src="js/configuracoes.js"></script>
+<script src="js/bonus-extras.js?v=2"></script>
+<script src="js/modo-prova.js?v=2"></script>
+<script src="js/fantasma-risco.js?v=2"></script>
+<script src="js/home-tabs.js?v=3"></script>
+<script src="js/v2-data.js?v=1"></script>
+<script src="js/v2-config.js?v=1"></script>
+<script src="js/v2-cloud.js?v=1"></script>
+<script src="js/v2-ui.js?v=1"></script>
+<script>document.addEventListener("DOMContentLoaded",function(){try{render()}catch(e){console.error(e)}})</script>
+<script>
+(function(){
+ var KEY="ce_layout",MK="ce_menu",root=document.documentElement;
+ var L=[
+  {id:"sidebar",n:"Lateral fixa",d:"Menu completo à esquerda",pv:'<i style="left:0;top:0;bottom:0;width:26%"></i>'},
+  {id:"top",n:"Barra superior",d:"Menu horizontal no topo",pv:'<i style="left:0;right:0;top:0;height:22%"></i>'},
+  {id:"bottom",n:"Barra inferior",d:"Estilo app de celular",pv:'<i style="left:0;right:0;bottom:0;height:22%"></i>'},
+  {id:"rail",n:"Faixa de ícones",d:"Compacta; expande ao passar o mouse",pv:'<i style="left:0;top:0;bottom:0;width:10%"></i>'},
+  {id:"original",n:"Original",d:"Botões no topo da página inicial",pv:'<i style="left:8%;right:8%;top:14%;height:14%"></i>'},
+  {id:"drawer",n:"Gaveta ☰",d:"Menu escondido, abre num botão",pv:'<i style="left:6%;top:10%;width:14%;height:26%"></i>'}
+ ];
+ var DEF=[{t:"",i:["home"]},{t:"Estudo",i:["rel","feed","x:nt-btn","x:fac-btn"]},{t:"Jogo",i:["lazer","ligas","loja","rec","lost","x:aw-btn"]},{t:"Assistentes",i:["lumi","lumiia"]},{t:"Sistema",i:["config","x:aj-btn","theme","exp","x:gd-btn","imp"]}];
+ var els={},labels={},nav,state,late={};
+ function clone(o){return JSON.parse(JSON.stringify(o))}
+ function cur(){return root.getAttribute("data-layout")||"sidebar"}
+ function place(){if(!nav)return;var hd=document.querySelector("#home header"),sd=document.getElementById("side");
+  if(root.getAttribute("data-layout")==="original"){if(hd&&nav.parentNode!==hd)hd.appendChild(nav)}else if(sd&&nav.parentNode!==sd)sd.appendChild(nav)}
+ function apply(id){root.setAttribute("data-layout",id);place();root.classList.remove("sd-open");try{localStorage.setItem(KEY,id)}catch(e){}
+  document.querySelectorAll("#lay-cfg .lay-opt").forEach(function(b){b.classList.toggle("on",b.dataset.l===id)})}
+ function load(){var s=null;try{s=JSON.parse(localStorage.getItem(MK))}catch(e){}
+  if(!Array.isArray(s))s=clone(DEF);
+  var seen={};s=s.filter(function(g){return g&&Array.isArray(g.i)}).map(function(g){return{t:String(g.t||""),i:g.i.filter(function(k){if(!els[k]){late[k]=String(g.t||"");return false}if(seen[k])return false;seen[k]=1;return true})}});
+  var miss=Object.keys(els).filter(function(k){return!seen[k]}),dh={};DEF.forEach(function(g){g.i.forEach(function(k){dh[k]=g.t})});
+  if(miss.length){if(!s.length)s.push({t:"Outros",i:[]});miss.forEach(function(k){var g=s.filter(function(x){return x.t===dh[k]})[0]||s[s.length-1];g.i.push(k)})}
+  return s.length?s:clone(DEF)}
+ function save(){try{localStorage.setItem(MK,JSON.stringify(state))}catch(e){}}
+ function build(){
+  var f=document.createDocumentFragment(),file=document.getElementById("file");
+  state.forEach(function(g){if(!g.i.length)return;var d=document.createElement("div");d.className="sd-grp";
+   if(g.t.trim()){var l=document.createElement("div");l.className="sd-g";l.textContent=g.t;d.appendChild(l)}
+   g.i.forEach(function(k){d.appendChild(els[k])});f.appendChild(d)});
+  nav.innerHTML="";nav.appendChild(f);if(file)nav.appendChild(file);renderSubs()}
+
+ /* ---------- sub-abas ---------- */
+ var PG={rel:"pg-relatorio",lazer:"pg-lazer",ligas:"pg-ligas",loja:"pg-loja",lost:"pg-lost",lumi:"pg-lumi",lumiia:"pg-lumiia",feed:"pg-feed",config:"pg-config"};
+ var SEL='.tabs button,[role=tab],[class*="tabs"] button,[class*="subtab"] button,.seg button';
+ function lab(b){return b.textContent.replace(/\s+/g," ").trim()}
+ function tabsOf(pid){var p=document.getElementById(pid),r=[],s={};if(!p)return r;
+  [].forEach.call(p.querySelectorAll(SEL),function(b){if(b.closest("#side")||b.hidden||b.dataset.a==="back")return;
+   var t=lab(b);if(!t||t.length>40||s[t]||!/^\p{Extended_Pictographic}/u.test(t))return;s[t]=1;r.push(b)});return r}
+ function isOn(b){return b.classList.contains("on")||b.classList.contains("active")||b.getAttribute("aria-selected")==="true"}
+ var SUBS=false,BY=0,OP={},SC={};try{SC=JSON.parse(localStorage.getItem("ce_subs"))||{}}catch(e){}
+ function renderSubs(){
+  if(!nav)return;[].forEach.call(nav.querySelectorAll(".sd-sub"),function(x){x.remove()});var ch=0;if(!SUBS)return;
+  Object.keys(PG).forEach(function(k){var par=els[k];if(!par||!par.parentNode)return;
+   var ts=tabsOf(PG[k]),L=ts.length?ts.map(lab):(SC[k]||[]);
+   if(ts.length&&JSON.stringify(SC[k])!==JSON.stringify(L)){SC[k]=L;ch=1}
+   var pg=document.getElementById(PG[k]);if(!pg||pg.hidden)return;
+   var ref=par;L.forEach(function(t,i){var b=document.createElement("button");b.type="button";b.className="btn sd-sub"+(ts[i]&&isOn(ts[i])?" act":"");
+    b.dataset.k=k;b.dataset.l=t;b.textContent="↳ "+t;ref.parentNode.insertBefore(b,ref.nextSibling);ref=b})});
+  if(ch)try{localStorage.setItem("ce_subs",JSON.stringify(SC))}catch(e){}}
+ function goSub(k,l){var pid=PG[k],p=document.getElementById(pid);
+  function find(){return tabsOf(pid).filter(function(x){return lab(x)===l})[0]}
+  function vis(x){return x.offsetParent!==null}
+  function fire(n){var t=find();if(t&&vis(t)){t.click();return}
+   if(t&&n===3){var os=tabsOf(pid).filter(function(o){return o.parentElement!==t.parentElement});
+    for(var j=0;j<os.length;j++){os[j].click();var t2=find();if(t2&&vis(t2))break}}
+   if(n<12)setTimeout(function(){fire(n+1)},120);else if(t)t.click()}
+  if(!p||p.hidden){BY=1;els[k].click();BY=0}
+  fire(0)}
+ var subT;function subSoon(ms){clearTimeout(subT);subT=setTimeout(renderSubs,ms||120)}
+ /* ---------- editor ---------- */
+ var ed;
+ function chip(k){var c=document.createElement("div");c.className="mn-chip";c.dataset.k=k;
+  c.innerHTML='<span class="mn-h" title="Arraste">⠿</span><span class="mn-l"></span>';c.querySelector(".mn-l").textContent=labels[k];return c}
+ function grpEl(g){var d=document.createElement("div");d.className="mn-grp";
+  d.innerHTML='<div class="mn-gh"><input type="text" maxlength="30" placeholder="(sem título)" aria-label="Título da região"><button type="button" data-g="up" title="Subir região">▲</button><button type="button" data-g="dn" title="Descer região">▼</button><button type="button" data-g="del" title="Excluir região">🗑</button></div><div class="mn-list"></div>';
+  d.querySelector("input").value=g.t;var ls=d.querySelector(".mn-list");g.i.forEach(function(k){ls.appendChild(chip(k))});return d}
+ function renderEd(){var c=ed.querySelector(".mn-cols");c.innerHTML="";state.forEach(function(g){c.appendChild(grpEl(g))})}
+ function sync(){state=[].map.call(ed.querySelectorAll(".mn-grp"),function(d){return{t:d.querySelector("input").value,i:[].map.call(d.querySelectorAll(".mn-chip"),function(c){return c.dataset.k})}});save();build()}
+ function buildEd(){
+  ed=document.createElement("div");ed.id="mn-ed";
+  ed.innerHTML='<div class="mn-p"><h2>✏️ Organizar menu</h2><p class="mn-hint">Arraste pelo ⠿ para mudar a ordem ou levar um bloco para outra região. Edite o título de cada região no campo de texto.</p><div class="mn-cols"></div><div class="mn-act"><button type="button" class="btn" data-e="add">➕ Nova região</button><button type="button" class="btn" data-e="reset">↩️ Restaurar padrão</button><button type="button" class="btn main" data-e="ok">Concluir</button></div></div>';
+  document.body.appendChild(ed);
+  ed.addEventListener("click",function(e){
+   var b=e.target.closest("button");if(e.target===ed){ed.classList.remove("on");return}if(!b)return;
+   if(b.dataset.e==="ok")ed.classList.remove("on");
+   else if(b.dataset.e==="add"){var d=grpEl({t:"Nova região",i:[]});ed.querySelector(".mn-cols").appendChild(d);sync();d.querySelector("input").focus();d.querySelector("input").select()}
+   else if(b.dataset.e==="reset"){state=clone(DEF);save();renderEd();build()}
+   else if(b.dataset.g){var g=b.closest(".mn-grp"),cols=g.parentNode;
+    if(b.dataset.g==="up"&&g.previousElementSibling)cols.insertBefore(g,g.previousElementSibling);
+    else if(b.dataset.g==="dn"&&g.nextElementSibling)cols.insertBefore(g.nextElementSibling,g);
+    else if(b.dataset.g==="del"){if(cols.children.length<2)return;var o=g.previousElementSibling||g.nextElementSibling,ol=o.querySelector(".mn-list");[].slice.call(g.querySelectorAll(".mn-chip")).forEach(function(c){ol.appendChild(c)});g.remove()}
+    sync()}});
+  ed.addEventListener("input",function(e){if(e.target.matches(".mn-gh input"))sync()});
+  ed.addEventListener("pointerdown",function(e){
+   var h=e.target.closest(".mn-h");if(!h)return;e.preventDefault();
+   var c=h.closest(".mn-chip");c.classList.add("drag");
+   function mv(ev){var t=document.elementFromPoint(ev.clientX,ev.clientY);if(!t)return;
+    var oc=t.closest(".mn-chip");
+    if(oc&&oc!==c){var r=oc.getBoundingClientRect();oc.parentNode.insertBefore(c,ev.clientY<r.top+r.height/2?oc:oc.nextSibling)}
+    else{var l=t.closest(".mn-list")||(t.closest(".mn-grp")&&t.closest(".mn-grp").querySelector(".mn-list"));if(l&&!oc)l.appendChild(c)}
+    var p=ed;if(ev.clientY<60)p.scrollTop-=12;else if(ev.clientY>innerHeight-60)p.scrollTop+=12}
+   function up(){document.removeEventListener("pointermove",mv);document.removeEventListener("pointerup",up);document.removeEventListener("pointercancel",up);c.classList.remove("drag");sync()}
+   document.addEventListener("pointermove",mv);document.addEventListener("pointerup",up);document.addEventListener("pointercancel",up)});
+ }
+ function openEd(){renderEd();ed.classList.add("on");root.classList.remove("sd-open")}
+ /* ---------- config ---------- */
+ function inject(){
+  var c=document.getElementById("cfg");if(!c||document.getElementById("lay-cfg"))return;
+  var s=document.createElement("div");s.id="lay-cfg";
+  s.innerHTML='<h3>🧭 Layout do menu</h3><p>Escolha onde fica a navegação do app.</p><div class="lay-grid">'+
+   L.map(function(o){return '<button type="button" class="lay-opt'+(o.id===cur()?' on':'')+'" data-l="'+o.id+'"><div class="pv">'+o.pv+'</div><b>'+o.n+'</b><small>'+o.d+'</small></button>'}).join("")+
+   '</div><h3 style="margin-top:16px">🗂️ Organização do menu</h3><p>Mude os títulos das regiões e arraste os blocos de lugar.</p><button type="button" class="btn" id="mn-open">✏️ Organizar menu</button>';
+  s.addEventListener("click",function(e){var b=e.target.closest(".lay-opt");if(b)apply(b.dataset.l);if(e.target.closest("#mn-open"))openEd()});
+  c.insertBefore(s,c.firstChild);
+ }
+ function init(){
+  nav=document.querySelector("#side .tools");
+  var ib=nav.insertBefore;nav.insertBefore=function(n,r){return r&&r.parentNode&&r.parentNode!==nav?r.parentNode.insertBefore(n,r):ib.call(nav,n,r)};
+  [].forEach.call(nav.querySelectorAll("[data-k]"),function(b){els[b.dataset.k]=b;labels[b.dataset.k]=b.textContent.replace(/\s+/g," ").trim()||b.dataset.k});
+  labels.home="🏠 Início";
+  function reg(){var n=0;[].forEach.call(nav.querySelectorAll("button:not([data-k]),a.btn:not([data-k])"),function(b){
+   var t=b.textContent.replace(/\s+/g," ").trim(),k="x:"+(b.id||b.dataset.p||t.toLowerCase().replace(/[^a-z0-9]+/g,"-")||"item");while(els[k])k+="_";
+   b.dataset.k=k;els[k]=b;labels[k]=t||k;n++;if(state){var gt=late[k],tg=gt===undefined?null:state.filter(function(x){return x.t===gt})[0];(tg||state[state.length-1]||(state.push({t:"Outros",i:[]}),state[state.length-1])).i.push(k)}});return n}
+  reg();
+  state=load();build();buildEd();place();
+  new MutationObserver(function(){if(reg()){save();build()}}).observe(nav,{childList:true,subtree:true});
+  nav.addEventListener("click",function(e){var b=e.target.closest(".sd-sub");
+   if(b){goSub(b.dataset.k,b.dataset.l);subSoon(400);return}
+   if(e.target.closest(".btn"))subSoon(200)});
+  Object.keys(PG).forEach(function(k){var p=document.getElementById(PG[k]);
+   if(p)new MutationObserver(function(){subSoon()}).observe(p,{subtree:true,childList:true,attributes:true,attributeFilter:["class","hidden","aria-selected"]})});
+  subSoon(300);
+  var c=document.getElementById("cfg");
+  if(c)new MutationObserver(inject).observe(c,{childList:true});
+  inject();
+  var t=document.getElementById("sd-toggle"),o=document.getElementById("sd-ov"),sd=document.getElementById("side");
+  t.addEventListener("click",function(){root.classList.toggle("sd-open")});
+  o.addEventListener("click",function(){root.classList.remove("sd-open")});
+  sd.addEventListener("click",function(e){if(e.target.closest(".btn"))root.classList.remove("sd-open")});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){root.classList.remove("sd-open");ed.classList.remove("on")}});
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Arquivos locais que não devem ir para o repositório
+# (o README.md faz parte do projeto e deve ser publicado)
+.DS_Store
+*.log
+backup-corrente-*.json
+corrente-save.json

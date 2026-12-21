@@ -1,0 +1,649 @@
+/* ===== Corrente de Estudos v2 — interface de dados, importação e sync =====
+   Camada separada, carregada por último:
+   - valida/normaliza o estado atual ao abrir (fecha injeção por cor/id
+     vindos de um backup antigo);
+   - substitui a importação antiga por uma com prévia, conciliação de
+     contagens, backup anterior e confirmação explícita;
+   - mostra o painel v2 em Configurações (status, importar, exportar,
+     restaurar backup anterior, login/sincronização quando configurado);
+   - observa save() para agendar sincronização sem loops.
+
+   Nenhum dado do usuário é inserido com innerHTML aqui: só textContent. */
+(function () {
+  "use strict";
+  var D = window.CE_V2_DATA;
+  var CLOUD = window.CE_V2_CLOUD;
+  if (!D) return;
+
+  var PREV_KEY = "corrente-v2-backup-anterior";
+  var applyingRemote = false;
+  var syncTimer = null;
+  var syncing = false;
+  var pendingConflict = null;
+  var statusText = "Modo local. Seus dados ficam neste aparelho.";
+  var sessionInfo = null;
+
+  function el(tag, text, cls) {
+    var n = document.createElement(tag);
+    if (text != null) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function btn(label, cls) {
+    var b = el("button", label, cls || "btn");
+    b.type = "button";
+    return b;
+  }
+  function fmtDate(iso) {
+    if (!iso) return "não informada";
+    var d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? String(iso)
+      : d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  }
+  function notify(msg) {
+    try {
+      toast(msg);
+    } catch (e) {}
+    setStatus(msg);
+  }
+
+  /* ---------- saneamento do estado atual ---------- */
+  function deepReplace(value, map) {
+    if (typeof value === "string") return map[value] || value;
+    if (Array.isArray(value))
+      return value.map(function (v) { return deepReplace(v, map); });
+    if (value && typeof value === "object") {
+      var out = {};
+      Object.keys(value).forEach(function (k) {
+        out[k] = deepReplace(value[k], map);
+      });
+      return out;
+    }
+    return value;
+  }
+  try {
+    if (typeof S !== "undefined" && S && Array.isArray(S.subjects)) {
+      var oldIds = S.subjects.map(function (s) { return s && s.id; });
+      var normalized = D.normalizeState(S).state;
+      var idMap = {};
+      normalized.subjects.forEach(function (s, i) {
+        if (oldIds[i] && oldIds[i] !== s.id) idMap[oldIds[i]] = s.id;
+      });
+      var next = Object.keys(idMap).length
+        ? deepReplace(normalized, idMap)
+        : normalized;
+      if (D.hashState(next) !== D.hashState(S)) {
+        S = next;
+        try {
+          localStorage.setItem("corrente-estudos-v1", JSON.stringify(S));
+        } catch (e) {}
+      } else {
+        S = next;
+      }
+    }
+  } catch (e) {
+    console.error("v2: não consegui validar o estado atual:", e);
+  }
+
+  /* ---------- backup anterior / aplicar estado ---------- */
+  function readPrevious() {
+    try {
+      return JSON.parse(localStorage.getItem(PREV_KEY) || "null");
+    } catch (e) {
+      return null;
+    }
+  }
+  function storePrevious(reason) {
+    var payload = {
+      savedAt: new Date().toISOString(),
+      reason: reason || "",
+      state: S,
+    };
+    try {
+      localStorage.setItem(PREV_KEY, JSON.stringify(payload));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+  function downloadJson(data, name) {
+    var url = URL.createObjectURL(
+      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
+    );
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  async function collectImages() {
+    var images = {};
+    if (!window.NT) return images;
+    try {
+      NT.flush();
+      for (var id of NT.imgIds()) {
+        var blob = await NT.imgGet(id);
+        if (!blob) continue;
+        images[id] = await new Promise(function (resolve) {
+          var r = new FileReader();
+          r.onload = function () { resolve(r.result); };
+          r.onerror = function () { resolve(null); };
+          r.readAsDataURL(blob);
+        });
+        if (!images[id]) delete images[id];
+      }
+    } catch (e) {}
+    return images;
+  }
+  async function restoreImages(images) {
+    if (!window.NT || !images) return 0;
+    var n = 0;
+    for (var id of Object.keys(images)) {
+      try {
+        var blob = await (await fetch(images[id])).blob();
+        await NT.imgPut(id, blob);
+        n++;
+      } catch (e) {}
+    }
+    return n;
+  }
+  async function applyState(state, options) {
+    options = options || {};
+    if (!storePrevious(options.reason || "antes-de-substituir")) {
+      downloadJson(
+        D.makeExport(S, await collectImages()),
+        "backup-corrente-antes-da-importacao.json"
+      );
+      notify(
+        "Não coube guardar o backup anterior no navegador, então ele foi baixado como arquivo."
+      );
+    }
+    if (options.images) await restoreImages(options.images);
+    applyingRemote = true;
+    try {
+      S = D.normalizeState(state).state;
+      delete S._imgs;
+      if (typeof migrate === "function") migrate();
+      save();
+      if (window.NT) NT.reload();
+      if (typeof render === "function") render();
+    } finally {
+      applyingRemote = false;
+    }
+    refreshPanel();
+  }
+
+  /* ---------- prévia de importação ---------- */
+  function summaryRows(current, incoming) {
+    return [
+      ["Matérias/itens", current.subjects, incoming.subjects],
+      ["Tarefas/tópicos", current.topics, incoming.topics],
+      ["Tarefas concluídas", current.doneTopics, incoming.doneTopics],
+      ["Sessões de estudo", current.sessions, incoming.sessions],
+      ["Dias com estudo", current.studyDays, incoming.studyDays],
+      ["Minutos estudados", current.studyMinutes, incoming.studyMinutes],
+      ["Saldo de elos", current.elosBalance, incoming.elosBalance],
+      ["Compras na loja", current.shopPurchases, incoming.shopPurchases],
+      ["Anos de conquistas", current.awardYears, incoming.awardYears],
+      ["Notas/páginas", current.notes, incoming.notes],
+    ];
+  }
+  function previewDialog(parsed, fileName) {
+    return new Promise(function (resolve) {
+      var current = D.summarize(S);
+      var d = document.createElement("dialog");
+      d.className = "ce-v2-dialog";
+      var box = el("div", null, "dl");
+      box.appendChild(el("h2", "Importar este backup?"));
+      box.appendChild(
+        el(
+          "p",
+          "Nada foi alterado ainda. Confira a prévia: ao confirmar, os dados " +
+            "deste aparelho são substituídos pelos do arquivo. Antes disso, " +
+            "o estado atual é guardado como backup anterior para você poder voltar."
+        )
+      );
+      var meta = el("ul");
+      [
+        "Arquivo: " + fileName,
+        "Formato detectado: " +
+          (parsed.format === "backup-direto"
+            ? "backup direto"
+            : "envelope da nuvem (corrente-save.json)"),
+        "Data do save: " + fmtDate(parsed.savedAt),
+        "Período no arquivo: " +
+          (parsed.summary.firstDate
+            ? parsed.summary.firstDate + " a " + parsed.summary.lastDate
+            : "sem datas detectadas"),
+        "Imagens embutidas: " + Object.keys(parsed.images || {}).length,
+      ].forEach(function (line) { meta.appendChild(el("li", line)); });
+      box.appendChild(meta);
+
+      var table = el("table", null, "ce-v2-table");
+      var head = el("tr");
+      ["", "Neste aparelho", "No arquivo"].forEach(function (h) {
+        head.appendChild(el("th", h));
+      });
+      table.appendChild(head);
+      summaryRows(current, parsed.summary).forEach(function (row) {
+        var tr = el("tr");
+        tr.appendChild(el("th", row[0]));
+        tr.appendChild(el("td", String(row[1])));
+        tr.appendChild(el("td", String(row[2])));
+        table.appendChild(tr);
+      });
+      var wrap = el("div", null, "ce-v2-table-wrap");
+      wrap.appendChild(table);
+      box.appendChild(wrap);
+      box.appendChild(
+        el(
+          "p",
+          "XP e nível são recalculados pelo app a partir das sessões e da " +
+            "sequência; por isso a prévia mostra sessões, minutos e elos.",
+          "sub"
+        )
+      );
+      (parsed.warnings || []).forEach(function (w) {
+        box.appendChild(el("p", "⚠ " + w, "sub"));
+      });
+      var actions = el("div", null, "ce-v2-actions");
+      var cancel = btn("Cancelar (não alterar nada)");
+      var ok = btn("Substituir pelos dados do arquivo", "btn main");
+      actions.appendChild(cancel);
+      actions.appendChild(ok);
+      box.appendChild(actions);
+      d.appendChild(box);
+      var result = false;
+      cancel.addEventListener("click", function () { d.close(); });
+      ok.addEventListener("click", function () {
+        result = true;
+        d.close();
+      });
+      d.addEventListener("close", function () {
+        d.remove();
+        resolve(result);
+      });
+      document.body.appendChild(d);
+      d.showModal();
+      cancel.focus();
+    });
+  }
+
+  async function handleImportFile(file) {
+    if (!file) return;
+    if (file.size > D.MAX_BYTES) {
+      notify(
+        "Arquivo grande demais (limite de " +
+          Math.round(D.MAX_BYTES / 1048576) +
+          " MB). Nada foi alterado."
+      );
+      return;
+    }
+    var parsed;
+    try {
+      parsed = D.parseImport(await file.text());
+    } catch (e) {
+      notify((e && e.message ? e.message : "Arquivo inválido.") + " Nada foi alterado.");
+      return;
+    }
+    var ok = await previewDialog(parsed, file.name);
+    if (!ok) {
+      notify("Importação cancelada. Nada foi alterado.");
+      return;
+    }
+    await applyState(parsed.state, {
+      images: parsed.images,
+      reason: "antes-de-importar-" + file.name,
+    });
+    notify("Backup importado ✓ O estado anterior ficou guardado para restauração.");
+    if (CLOUD && CLOUD.isConfigured()) {
+      syncNow({ explicit: true }).catch(function (e) {
+        notify("Importado neste aparelho. Banco online: " + e.message);
+      });
+    }
+  }
+
+  /* ---------- sincronização ---------- */
+  function localHash() {
+    return D.hashState(S);
+  }
+  function markDirty() {
+    if (applyingRemote) return;
+    if (CLOUD) CLOUD.setMeta({ dirty: true, localUpdatedAt: new Date().toISOString() });
+    scheduleSync();
+  }
+  function scheduleSync() {
+    if (!CLOUD || !CLOUD.isConfigured()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () {
+      syncNow({}).catch(function (e) {
+        setStatus("Sincronização pendente: " + e.message);
+      });
+    }, 2500);
+  }
+  async function syncNow(options) {
+    options = options || {};
+    if (!CLOUD || !CLOUD.isConfigured()) {
+      setStatus("Modo local. Banco online ainda não configurado.");
+      return { action: "local" };
+    }
+    if (syncing) return { action: "busy" };
+    if (!navigator.onLine) {
+      setStatus("Sem internet. A sincronização fica pendente neste aparelho.");
+      return { action: "offline" };
+    }
+    syncing = true;
+    try {
+      setStatus("Sincronizando com o banco online…");
+      var session = await CLOUD.currentSession();
+      sessionInfo = session;
+      if (!session) {
+        setStatus("Banco configurado. Entre com o Google para sincronizar.");
+        refreshPanel();
+        return { action: "login" };
+      }
+      var remote = await CLOUD.fetchRemote(session);
+      var meta = CLOUD.getMeta();
+      var lh = localHash();
+      var remoteState = remote
+        ? D.normalizeState(remote.state).state
+        : null;
+      var rh = remoteState ? D.hashState(remoteState) : null;
+      var decision = D.decideSync({
+        localHash: lh,
+        remoteHash: rh,
+        baseHash: meta.baseHash || null,
+      });
+      var localEmpty = !S.subjects || S.subjects.length === 0;
+      if (decision.action === "conflict" && localEmpty && remoteState)
+        decision = { action: "pull", reason: "aparelho-vazio" };
+
+      if (decision.action === "none") {
+        CLOUD.setMeta({
+          baseHash: lh,
+          revision: remote.revision || meta.revision || 0,
+          dirty: false,
+          lastSyncAt: new Date().toISOString(),
+        });
+        pendingConflict = null;
+        setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
+      } else if (decision.action === "pull") {
+        await applyState(remoteState, { reason: "antes-de-baixar-do-banco" });
+        CLOUD.setMeta({
+          baseHash: rh,
+          revision: remote.revision || 0,
+          dirty: false,
+          lastSyncAt: new Date().toISOString(),
+        });
+        pendingConflict = null;
+        setStatus("Dados do banco aplicados neste aparelho ✓");
+      } else if (decision.action === "push") {
+        var revision = Math.max(meta.revision || 0, (remote && remote.revision) || 0) + 1;
+        var saved = await CLOUD.pushRemote(session, S, revision);
+        CLOUD.setMeta({
+          baseHash: lh,
+          revision: (saved && saved.revision) || revision,
+          dirty: false,
+          lastSyncAt: new Date().toISOString(),
+        });
+        pendingConflict = null;
+        setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
+      } else {
+        pendingConflict = { remote: remote, remoteState: remoteState, remoteHash: rh, localHash: lh };
+        setStatus(
+          "⚠ Conflito: este aparelho e o banco têm versões diferentes. " +
+            "Nada foi sobrescrito. Escolha abaixo qual versão manter."
+        );
+        if (options.explicit && typeof askConfirm === "function") {
+          var keepLocal = await askConfirm({
+            title: "Enviar para o banco?",
+            text:
+              "O banco tem uma versão diferente da deste aparelho. " +
+              "Enviar agora substitui a versão do banco pela daqui.",
+            lines: [
+              "Versão do banco: " + fmtDate(remote && remote.updated_at),
+              "O estado anterior deste aparelho já está guardado como backup.",
+            ],
+            okLabel: "Substituir o banco",
+          });
+          if (keepLocal) return await resolveConflict("local");
+        }
+      }
+      refreshPanel();
+      return decision;
+    } finally {
+      syncing = false;
+    }
+  }
+  async function resolveConflict(which) {
+    if (!pendingConflict) return;
+    var session = await CLOUD.currentSession();
+    if (!session) throw new Error("Entre com o Google para resolver o conflito.");
+    if (which === "remote") {
+      await applyState(pendingConflict.remoteState, {
+        reason: "antes-de-resolver-conflito-com-banco",
+      });
+      CLOUD.setMeta({
+        baseHash: pendingConflict.remoteHash,
+        revision: pendingConflict.remote.revision || 0,
+        dirty: false,
+        lastSyncAt: new Date().toISOString(),
+      });
+      setStatus("Versão do banco mantida ✓");
+    } else {
+      var revision = ((pendingConflict.remote && pendingConflict.remote.revision) || 0) + 1;
+      await CLOUD.pushRemote(session, S, revision);
+      CLOUD.setMeta({
+        baseHash: localHash(),
+        revision: revision,
+        dirty: false,
+        lastSyncAt: new Date().toISOString(),
+      });
+      setStatus("Versão deste aparelho enviada ao banco ✓");
+    }
+    pendingConflict = null;
+    refreshPanel();
+  }
+
+  /* ---------- painel em Configurações ---------- */
+  var panel = null;
+  var statusEl = null;
+  var conflictBox = null;
+  var prevBtn = null;
+  function setStatus(text) {
+    statusText = text;
+    if (statusEl) statusEl.textContent = text;
+  }
+  function refreshPanel() {
+    if (!panel) return;
+    if (statusEl) statusEl.textContent = statusText;
+    var prev = readPrevious();
+    if (prevBtn) {
+      prevBtn.disabled = !prev;
+      prevBtn.textContent = prev
+        ? "↩ Restaurar backup anterior (" + fmtDate(prev.savedAt) + ")"
+        : "↩ Restaurar backup anterior";
+    }
+    if (conflictBox) conflictBox.hidden = !pendingConflict;
+    var loginBtn = panel.querySelector("[data-v2='login']");
+    var logoutBtn = panel.querySelector("[data-v2='logout']");
+    var syncBtn = panel.querySelector("[data-v2='sync']");
+    var configured = CLOUD && CLOUD.isConfigured();
+    if (loginBtn) loginBtn.hidden = !configured || !!sessionInfo;
+    if (logoutBtn) logoutBtn.hidden = !configured || !sessionInfo;
+    if (syncBtn) syncBtn.hidden = !configured;
+  }
+  function buildPanel() {
+    var host = document.getElementById("pg-config");
+    if (!host || document.getElementById("ce-v2-panel")) return;
+    panel = el("section", null, "cg-card ce-v2-panel");
+    panel.id = "ce-v2-panel";
+    panel.setAttribute("aria-label", "Dados e sincronização v2");
+    panel.appendChild(el("h2", "🛡️ Dados e sincronização (v2)"));
+    panel.appendChild(
+      el(
+        "p",
+        "Importação com prévia e backup anterior, exportação completa e, " +
+          "quando o banco online estiver configurado, login com Google e " +
+          "sincronização sem sobrescrever em silêncio. Sem configuração, " +
+          "o app continua local, sem login.",
+        "sub"
+      )
+    );
+    statusEl = el("p", statusText, "ce-v2-status");
+    statusEl.setAttribute("role", "status");
+    statusEl.setAttribute("aria-live", "polite");
+    panel.appendChild(statusEl);
+
+    var row = el("div", null, "cg-row");
+    var importBtn = btn("📥 Importar save JSON (com prévia)", "btn main");
+    importBtn.dataset.v2 = "import";
+    var exportBtn = btn("💾 Exportar backup completo");
+    exportBtn.dataset.v2 = "export";
+    prevBtn = btn("↩ Restaurar backup anterior");
+    prevBtn.dataset.v2 = "previous";
+    var loginBtn = btn("Entrar com Google");
+    loginBtn.dataset.v2 = "login";
+    var syncBtn = btn("☁ Sincronizar agora");
+    syncBtn.dataset.v2 = "sync";
+    var logoutBtn = btn("Sair do banco online");
+    logoutBtn.dataset.v2 = "logout";
+    [importBtn, exportBtn, prevBtn, loginBtn, syncBtn, logoutBtn].forEach(
+      function (b) { row.appendChild(b); }
+    );
+    panel.appendChild(row);
+
+    conflictBox = el("div", null, "ce-v2-conflict");
+    conflictBox.hidden = true;
+    conflictBox.appendChild(
+      el("p", "Conflito de sincronização: escolha qual versão fica valendo.")
+    );
+    var crow = el("div", null, "cg-row");
+    var keepLocal = btn("Manter este aparelho", "btn main");
+    keepLocal.dataset.v2 = "keep-local";
+    var keepRemote = btn("Usar a versão do banco");
+    keepRemote.dataset.v2 = "keep-remote";
+    crow.appendChild(keepLocal);
+    crow.appendChild(keepRemote);
+    conflictBox.appendChild(crow);
+    panel.appendChild(conflictBox);
+
+    var file = document.createElement("input");
+    file.type = "file";
+    file.accept = ".json,application/json";
+    file.hidden = true;
+    file.id = "ce-v2-file";
+    panel.appendChild(file);
+
+    panel.addEventListener("click", async function (e) {
+      var b = e.target.closest("[data-v2]");
+      if (!b) return;
+      try {
+        if (b.dataset.v2 === "import") file.click();
+        else if (b.dataset.v2 === "export") {
+          downloadJson(
+            D.makeExport(S, await collectImages()),
+            "backup-corrente-" + new Date().toISOString().slice(0, 10) + ".json"
+          );
+          notify("Backup completo exportado ✓");
+        } else if (b.dataset.v2 === "previous") {
+          var prev = readPrevious();
+          if (!prev) return;
+          var ok =
+            typeof askConfirm === "function"
+              ? await askConfirm({
+                  title: "Restaurar o backup anterior?",
+                  text:
+                    "Isso substitui os dados atuais pelos guardados em " +
+                    fmtDate(prev.savedAt) +
+                    ". O estado atual vira o novo backup anterior.",
+                  okLabel: "Restaurar",
+                })
+              : window.confirm("Restaurar o backup anterior?");
+          if (ok) {
+            await applyState(prev.state, { reason: "antes-de-restaurar-anterior" });
+            notify("Backup anterior restaurado ✓");
+            scheduleSync();
+          }
+        } else if (b.dataset.v2 === "login") CLOUD.loginGoogle();
+        else if (b.dataset.v2 === "logout") {
+          await CLOUD.logout();
+          sessionInfo = null;
+          setStatus("Você saiu do banco online. O app continua local.");
+          refreshPanel();
+        } else if (b.dataset.v2 === "sync") await syncNow({ explicit: true });
+        else if (b.dataset.v2 === "keep-local") await resolveConflict("local");
+        else if (b.dataset.v2 === "keep-remote") await resolveConflict("remote");
+      } catch (err) {
+        notify(err && err.message ? err.message : "Algo falhou. Nada foi sobrescrito.");
+      }
+    });
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0];
+      file.value = "";
+      handleImportFile(f);
+    });
+
+    var cfg = document.getElementById("cfg");
+    if (cfg && cfg.parentNode === host) cfg.after(panel);
+    else host.appendChild(panel);
+    refreshPanel();
+  }
+
+  /* ---------- ligação com o app existente ---------- */
+  if (typeof save === "function") {
+    var originalSave = save;
+    save = function () {
+      var r = originalSave.apply(this, arguments);
+      try {
+        markDirty();
+      } catch (e) {}
+      return r;
+    };
+  }
+  var oldFile = document.getElementById("file");
+  if (oldFile) {
+    oldFile.onchange = function (e) {
+      var f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      handleImportFile(f);
+    };
+  }
+  window.addEventListener("online", function () {
+    setStatus("Internet de volta. Verificando sincronização…");
+    scheduleSync();
+  });
+  window.addEventListener("offline", function () {
+    setStatus("Sem internet. Você pode continuar usando; sincroniza depois.");
+  });
+
+  function init() {
+    buildPanel();
+    if (CLOUD && CLOUD.isConfigured()) {
+      CLOUD.captureOAuthCallback();
+      syncNow({}).catch(function (e) {
+        setStatus("Banco online: " + e.message);
+        refreshPanel();
+      });
+    } else {
+      setStatus(
+        "Modo local (sem login). Banco online opcional ainda não configurado."
+      );
+      refreshPanel();
+    }
+  }
+  if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  window.CE_V2 = {
+    importFile: handleImportFile,
+    syncNow: syncNow,
+    resolveConflict: resolveConflict,
+    applyState: applyState,
+    status: function () { return statusText; },
+  };
+})();

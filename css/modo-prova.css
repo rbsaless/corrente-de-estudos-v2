@@ -1,0 +1,35 @@
+/* ===== Modo Prova ===== */
+#mp-home:empty{display:none}
+.mp-card,.mp-warn{border-left:4px solid #6C5CE7}
+.mp-warn{border-left-color:#F59E0B}
+.mp-card.mp-lock{border-left-color:#EF4444}
+.mp-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.mp-tag{font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,currentColor 12%,transparent)}
+.mp-tag.mp-final{background:#EF444422;color:#EF4444}
+.mp-tag.mp-prep{background:#6C5CE722}
+.mp-tag.mp-rest{background:#00A87822;color:#00A878}
+.mp-row{display:flex;flex-direction:column;gap:3px;margin:6px 0;font-size:.9rem}
+.mp-bar{height:8px;border-radius:99px;background:color-mix(in srgb,currentColor 14%,transparent);overflow:hidden}
+.mp-bar i{display:block;height:100%;background:#6C5CE7;border-radius:99px;transition:width .3s}
+.mp-ul{margin:8px 0 0;padding-left:18px;font-size:.85rem;color:var(--muted)}
+.mp-days{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.mp-days span{display:flex;flex-direction:column;align-items:center;font-size:1.1rem;min-width:40px}
+.mp-days small{font-size:.65rem;color:var(--muted)}
+#mp-ov{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+.mp-md{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:18px;max-width:560px;width:100%;max-height:92vh;overflow:auto}
+.mp-subs{display:flex;flex-direction:column;gap:4px;max-height:180px;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:10px}
+.mp-subs label,.mp-ck{display:flex;gap:8px;align-items:center;font-size:.92rem}
+.mp-rep{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:8px 0}
+.mp-rep div{display:flex;flex-direction:column;align-items:center;padding:8px;border:1px solid var(--line);border-radius:10px}
+.mp-rep b{font-size:1.3rem}.mp-rep small{color:var(--muted);font-size:.72rem}
+/* Lockdown: esconde as abas de jogo */
+html.mp-lock #aw-btn,html.mp-lock [data-k="rec"],html.mp-lock [data-k="ligas"],html.mp-lock [data-k="loja"],html.mp-lock [data-k="lost"],
+html.mp-lock .sd-sub[data-k="ligas"],html.mp-lock .sd-sub[data-k="loja"],html.mp-lock .sd-sub[data-k="lost"]{display:none!important}
+.mp-goals{margin:8px 0 0}
+.mp-hrs{display:flex;flex-direction:column;gap:6px}
+.mp-g{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)}
+.mp-g:first-child{border-top:0}
+.mp-gn{flex:1 1 130px;min-width:0}
+.mp-gl{display:flex;align-items:center;gap:6px;font-size:.8rem;color:var(--muted)}
+.mp-gl input{width:78px;text-align:center;font-variant-numeric:tabular-nums}
+.mp-g small{flex:1 1 100%;font-size:.75rem}

@@ -1,0 +1,233 @@
+/* ===== Corrente de Estudos v2 — responsividade (carregado por último) =====
+   Identidade visual congelada: mesmas cores, fontes e cartões do desktop.
+   Aqui só entram adaptações para telas estreitas: uma coluna, sem rolagem
+   horizontal da página, alvos de toque confortáveis e diálogos dentro
+   da tela. Rolagem horizontal continua permitida DENTRO de calendários,
+   tabelas e faixas de navegação, onde ela é o comportamento esperado. */
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+img,
+video {
+  height: auto;
+}
+.wrap {
+  width: 100%;
+}
+.grid > *,
+.cg-body > *,
+.mgs,
+.card,
+.cal {
+  min-width: 0;
+}
+
+/* painel v2 (Configurações) */
+.ce-v2-panel {
+  margin-top: 14px;
+  max-width: 820px;
+}
+.ce-v2-status {
+  font-weight: 700;
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+.ce-v2-conflict {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--flame, #ff6b35);
+  border-radius: 14px;
+}
+.ce-v2-dialog {
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.ce-v2-table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.ce-v2-table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 320px;
+}
+.ce-v2-table th,
+.ce-v2-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 7px 10px;
+  text-align: left;
+  white-space: nowrap;
+}
+.ce-v2-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.ce-v2-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 860px) {
+  .wrap {
+    padding: 18px 14px calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+  /* navegação reaproveitada: faixa rolável no topo (layout existente),
+     com alvos de toque de ~44px */
+  #side .btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  #side {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #side::-webkit-scrollbar {
+    display: none;
+  }
+  .btn,
+  .ghost,
+  .tabs button,
+  .seg button,
+  .cg-tabs button,
+  .cg-chip {
+    min-height: 44px;
+  }
+  .chk {
+    width: 32px;
+    height: 32px;
+  }
+  /* inputs com 16px evitam o zoom automático do iOS ao focar */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tech .tq {
+    grid-template-columns: 1fr;
+  }
+  .add,
+  .tform,
+  .gform,
+  .cg-row,
+  .row,
+  .act {
+    flex-wrap: wrap;
+  }
+  .add input[type="text"],
+  .tform input[type="text"] {
+    flex: 1 1 100%;
+  }
+  .ptop {
+    flex-wrap: wrap;
+  }
+  .ptop h1 {
+    font-size: clamp(1.5rem, 7vw, 2.2rem);
+    overflow-wrap: anywhere;
+  }
+  dialog {
+    width: calc(100vw - 20px);
+    max-width: calc(100vw - 20px);
+    max-height: calc(100dvh - 20px);
+    overflow: auto;
+  }
+  .dl {
+    padding: 18px 16px;
+  }
+  .cal {
+    padding: 14px 10px;
+    border-radius: 20px;
+  }
+  .cg {
+    gap: 3px;
+  }
+  .cd {
+    min-height: 48px;
+    padding: 3px;
+    border-radius: 10px;
+  }
+  .scroll,
+  .wk-x {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  table {
+    max-width: 100%;
+  }
+  .lm-in {
+    flex-wrap: wrap;
+  }
+  .lm-in input {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+  #toast {
+    max-width: calc(100vw - 24px);
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  #mn-ed .mn-cols {
+    grid-template-columns: 1fr;
+  }
+  #lay-cfg .lay-grid {
+    grid-template-columns: 1fr;
+  }
+  .cg-opts,
+  .cg-opts.two {
+    grid-template-columns: 1fr;
+  }
+  .ce-v2-actions .btn {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 380px) {
+  .wrap {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  h1 {
+    font-size: clamp(1.9rem, 11vw, 2.6rem);
+  }
+  .num {
+    font-size: 3.4rem;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .card {
+    padding: 16px;
+    border-radius: 20px;
+  }
+  .cd {
+    min-height: 42px;
+  }
+  .cd b {
+    font-size: 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

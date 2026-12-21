@@ -1,0 +1,143 @@
+/* ===== Temas da Loja =====
+   Cada tema é ativado por <html data-skin="id">. Ficam por cima do tema claro/escuro/preto
+   (html:root[...] tem especificidade maior que as regras de base.css). */
+
+/* ---------- cartões dos temas na Loja ---------- */
+.sk-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.sk-c{background:var(--bg);border:2px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.sk-c.on{border-color:var(--flame);box-shadow:0 0 0 3px color-mix(in srgb,var(--flame) 22%,transparent)}
+.sk-pv{height:120px;position:relative;overflow:hidden}
+.sk-lg{position:absolute;right:12px;bottom:10px;height:72%;width:auto;filter:drop-shadow(0 2px 8px rgba(0,0,0,.5))}
+.sk-pv i{position:absolute;left:0;right:0;bottom:0;height:46px;background:var(--pvb) bottom/cover no-repeat}
+.sk-pv b{position:absolute;left:12px;top:10px;font-size:1.6rem;filter:drop-shadow(0 2px 6px rgba(0,0,0,.4))}
+.sk-bd{padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.sk-bd h3{margin:0;font-size:1.05rem}
+.sk-bd p{margin:0;font-size:.85rem;color:var(--muted);flex:1}
+.sk-sw{display:flex;gap:5px}.sk-sw span{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.25)}
+.sk-f{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sk-pr{font:800 1.1rem "Bricolage Grotesque","DM Sans",sans-serif}
+.sk-bt{display:flex;gap:6px;flex-wrap:wrap}
+.sk-tag{font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:99px;background:color-mix(in srgb,var(--flame) 18%,var(--surface));border:1px solid var(--flame);align-self:flex-start}
+
+/* ============================================================
+   GTA VI — paleta extraída da arte oficial de divulgação:
+   céu índigo → lavanda → rosa-horizonte → pêssego, sol baixo,
+   palmeiras índigo, cidade lavanda, detalhes amarelo-creme.
+   ============================================================ */
+html:root[data-skin="gta6"]{
+  --bg:#1f1838;--surface:#2b2250;--ink:#fdf1f6;--muted:#e0d4f0;--line:#4f4390;--track:#3a2f6e;
+  --flame:#f99ac7;--cal-acc:#f99ac7;--cal-acc-tx:#2a1650;
+  --gta-pink:#f99ac7;--gta-peach:#fdc5a2;--gta-peri:#9594d8;--gta-yel:#f2d36b;--gta-ink:#2a1650;
+  color-scheme:dark;
+}
+html:root[data-skin="gta6"] body{background:#463771}
+html:root[data-skin="gta6"] body::before{
+  content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(31,24,56,.66) 0%,rgba(31,24,56,.40) 50%,rgba(31,24,56,.55) 100%),
+    var(--gta-bg,url("../img/gta6/sol.jpg")) center/cover no-repeat,
+    linear-gradient(180deg,#3b2e6b 0%,#524886 46%,#8878bd 74%,#f99ac7 94%,#fdc5a2 100%);
+}
+/* uma arte por área do app */
+html:root[data-skin="gta6"][data-pg="loja"],html:root[data-skin="gta6"][data-pg="ligas"],html:root[data-skin="gta6"][data-pg="lazer"]{--gta-bg:url("../img/gta6/praia.jpg")}
+html:root[data-skin="gta6"][data-pg="relatorio"],html:root[data-skin="gta6"][data-pg="config"]{--gta-bg:url("../img/gta6/posto.jpg")}
+html:root[data-skin="gta6"] .wrap{position:relative;z-index:1}
+
+/* tipografia: degradê pêssego → rosa → lavanda; sem copiar o logotipo */
+html:root[data-skin="gta6"] h1,html:root[data-skin="gta6"] .num,html:root[data-skin="gta6"] #clk{font-family:"Bowlby One","Bricolage Grotesque",Impact,system-ui,sans-serif;font-weight:400;letter-spacing:.005em}
+html:root[data-skin="gta6"] h1{
+  background:linear-gradient(180deg,#ffe6d2 0%,#fdc5a2 30%,#f99ac7 68%,#b082c6 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(249,154,199,.4));
+}
+/* títulos de página têm emoji: degradê recortado no texto apagaria o emoji, então usam cor sólida */
+html:root[data-skin="gta6"] .ptop h1{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#ffe6d2;filter:none;text-shadow:0 0 18px rgba(249,154,199,.55)}
+html:root[data-skin="gta6"] #clk{
+  background:linear-gradient(180deg,#fff7ef 0%,#fdc5a2 55%,#f99ac7 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 10px rgba(249,154,199,.45));
+}
+
+/* superfícies: vidro índigo */
+html:root[data-skin="gta6"] :is(.mgs,.add,.card,.cal,dialog,.sk-c){
+  box-shadow:0 0 0 1px rgba(249,154,199,.12),0 14px 38px rgba(24,14,56,.5);
+}
+html:root[data-skin="gta6"] :is(.mgs,.add,.cal,.card){background:color-mix(in srgb,#2b2250 84%,transparent);backdrop-filter:blur(8px)}
+html:root[data-skin="gta6"] .card:hover{box-shadow:0 0 0 1px var(--c),0 0 26px color-mix(in srgb,var(--c) 45%,transparent)}
+html:root[data-skin="gta6"] dialog::backdrop{background:rgba(31,24,56,.72)}
+
+/* faixa de abertura da tela inicial: arte + logo */
+#gta-hero{display:none}
+html:root[data-skin="gta6"] #gta-hero{
+  display:flex;align-items:flex-end;position:relative;overflow:hidden;
+  min-height:clamp(170px,30vw,290px);margin:0 0 18px;border-radius:24px;
+  background:linear-gradient(90deg,rgba(31,24,56,.55) 0%,rgba(31,24,56,.08) 50%,transparent 100%),url("../img/gta6/posto.jpg") 60% 16%/cover no-repeat;
+  box-shadow:0 0 0 1px rgba(249,154,199,.18),0 18px 44px rgba(24,14,56,.5);
+}
+html:root[data-skin="gta6"] #gta-hero img{height:clamp(110px,21vw,200px);width:auto;margin:0 0 16px 22px;filter:drop-shadow(0 4px 16px rgba(20,10,50,.55))}
+
+/* bloco de estatísticas da home: painel de vidro para o texto não competir com a arte */
+html:root[data-skin="gta6"] #home>header{background:color-mix(in srgb,#2b2250 80%,transparent);backdrop-filter:blur(10px);border-radius:24px;padding:20px 22px;margin-bottom:18px;box-shadow:0 0 0 1px rgba(249,154,199,.12),0 14px 38px rgba(24,14,56,.5)}
+
+/* barra de título das páginas (fica fixa no topo) */
+html:root[data-skin="gta6"] .ptop{background:color-mix(in srgb,#463771 78%,transparent);backdrop-filter:blur(8px);padding-left:8px;padding-right:8px;border-radius:0 0 16px 16px}
+
+html:root[data-skin="gta6"] :is(.tabs,.seg){background:color-mix(in srgb,#2b2250 88%,transparent)}
+
+/* botões: pastel com texto escuro (contraste) */
+html:root[data-skin="gta6"] .btn:hover{border-color:var(--gta-pink)}
+html:root[data-skin="gta6"] .btn.main{
+  background:linear-gradient(135deg,#f99ac7 0%,#fdc5a2 100%);color:var(--gta-ink);border-color:transparent;
+  box-shadow:0 6px 18px rgba(249,154,199,.32);font-weight:700;
+}
+html:root[data-skin="gta6"] .btn.main:hover{filter:brightness(1.05)}
+html:root[data-skin="gta6"] :is(.tabs,.seg) button.on{background:linear-gradient(135deg,rgba(249,154,199,.32),rgba(253,197,162,.22));color:#fff}
+html:root[data-skin="gta6"] .tq.on,
+html:root[data-skin="gta6"] #cfg .cg-tabs button.on,
+html:root[data-skin="gta6"] .cg-chip.on{background:var(--gta-pink);border-color:var(--gta-pink);color:var(--gta-ink)}
+html:root[data-skin="gta6"] .cg-sw.on{outline-color:var(--gta-yel)}
+html:root[data-skin="gta6"] :focus-visible{outline-color:var(--gta-yel)}
+html:root[data-skin="gta6"] ::selection{background:var(--gta-pink);color:var(--gta-ink)}
+html:root[data-skin="gta6"] a{color:#b9bbf5}
+html:root[data-skin="gta6"] input[type=checkbox],html:root[data-skin="gta6"] input[type=range]{accent-color:var(--gta-pink)}
+html:root[data-skin="gta6"] .sh-rc{color:var(--gta-ink)}
+html:root[data-skin="gta6"] .sh-c.r4{--rc:var(--gta-peach)}
+html:root[data-skin="gta6"] #shp .sh-gr i{background:linear-gradient(var(--gta-pink),var(--gta-peach))}
+html:root[data-skin="gta6"] .sk-tag{color:var(--ink)}
+
+/* calendário */
+html:root[data-skin="gta6"] .gc{--gc-late:#ff9aa8}
+html:root[data-skin="gta6"] .gc-logo{background:linear-gradient(135deg,#f99ac7,#fdc5a2);color:var(--gta-ink);box-shadow:none}
+
+/* barra de rolagem */
+html:root[data-skin="gta6"]{scrollbar-color:#f99ac7 #2b2250}
+html:root[data-skin="gta6"] ::-webkit-scrollbar{width:11px;height:11px}
+html:root[data-skin="gta6"] ::-webkit-scrollbar-track{background:#2b2250}
+html:root[data-skin="gta6"] ::-webkit-scrollbar-thumb{background:linear-gradient(#f99ac7,#fdc5a2);border-radius:8px}
+
+
+/* ============================================================
+   Iniciativa Dharma — fósforo verde, scanlines de monitor CRT
+   ============================================================ */
+html:root[data-skin="dharma"]{
+  --bg:#0a100c;--surface:#111b15;--ink:#dff5e1;--muted:#7fa88a;--line:#24402e;--track:#183024;
+  --flame:#6bff8a;--cal-acc:#6bff8a;--cal-acc-tx:#06210f;color-scheme:dark;
+}
+html:root[data-skin="dharma"] body{background:radial-gradient(ellipse at 50% 0%,#12281a 0%,#0a100c 62%) fixed}
+html:root[data-skin="dharma"] body::after{
+  content:"";position:fixed;inset:0;z-index:9990;pointer-events:none;
+  background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.16) 2px 3px);
+  mix-blend-mode:multiply;
+}
+html:root[data-skin="dharma"] :is(h1,h2,h3,.num,#clk,.btn,.tq){font-family:"Share Tech Mono","Courier New",ui-monospace,monospace}
+html:root[data-skin="dharma"] h1{color:#6bff8a;text-shadow:0 0 14px rgba(107,255,138,.45);text-transform:uppercase;letter-spacing:.04em}
+html:root[data-skin="dharma"] #clk{color:#6bff8a;text-shadow:0 0 12px rgba(107,255,138,.55)}
+html:root[data-skin="dharma"] :is(.mgs,.add,.card,.cal,dialog){border-radius:10px;box-shadow:inset 0 0 0 1px rgba(107,255,138,.07)}
+html:root[data-skin="dharma"] .ptop{background:color-mix(in srgb,#0a100c 85%,transparent);backdrop-filter:blur(6px)}
+html:root[data-skin="dharma"] .btn{border-radius:8px}
+html:root[data-skin="dharma"] .btn.main{background:#6bff8a;color:#06210f;border-color:#6bff8a;font-weight:700}
+html:root[data-skin="dharma"] .tq.on,
+html:root[data-skin="dharma"] #cfg .cg-tabs button.on,
+html:root[data-skin="dharma"] .cg-chip.on{background:#6bff8a;border-color:#6bff8a;color:#06210f}
+html:root[data-skin="dharma"] ::selection{background:#6bff8a;color:#06210f}
+html:root[data-skin="dharma"] input[type=checkbox]{accent-color:#6bff8a}

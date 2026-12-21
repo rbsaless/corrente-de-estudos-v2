@@ -1,0 +1,239 @@
+/* Testes da camada v2 — rode com: node tests/v2-data.test.js
+   Sem dependências. Fixtures sintéticas, nenhum dado pessoal. */
+"use strict";
+const assert = require("node:assert");
+const D = require("../js/v2-data.js");
+const CLOUD = require("../js/v2-cloud.js");
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log("ok - " + name);
+}
+function throwsCode(fn, code) {
+  try {
+    fn();
+  } catch (e) {
+    assert.strictEqual(e.code, code, "código de erro esperado: " + code);
+    return;
+  }
+  assert.fail("deveria ter lançado erro " + code);
+}
+
+const direct = {
+  subjects: [
+    {
+      id: "s1",
+      name: "Cálculo <script>alert(1)</script>",
+      color: "#6C5CE7",
+      days: { "2026-12-01": 60, "2026-12-02": 30 },
+      sessions: [["2026-12-01T10:00:00", "2026-12-01T11:00:00"]],
+      topics: [
+        { id: "t1", name: "Limites", done: true, date: "2026-12-01", doneAt: "2026-12-01" },
+        { id: "t2", name: "Derivadas & integrais", done: false, date: "2026-12-10" },
+      ],
+      goals: [],
+    },
+    { id: "s2", name: "Inglês", color: "#00A878", days: {}, sessions: [], topics: [], goals: [] },
+  ],
+  elos: { g: 120, s: 20 },
+  shop: { buy: [{ id: "x" }] },
+  aw: { res: { 2025: {} } },
+  notas: { items: [{ k: "p" }, { k: "p" }] },
+  log: [],
+};
+
+test("backup direto é reconhecido e resumido", () => {
+  const r = D.parseImport(JSON.stringify(direct));
+  assert.strictEqual(r.format, "backup-direto");
+  assert.strictEqual(r.summary.subjects, 2);
+  assert.strictEqual(r.summary.topics, 2);
+  assert.strictEqual(r.summary.doneTopics, 1);
+  assert.strictEqual(r.summary.sessions, 1);
+  assert.strictEqual(r.summary.studyDays, 2);
+  assert.strictEqual(r.summary.studyMinutes, 90);
+  assert.strictEqual(r.summary.elosBalance, 100);
+  assert.strictEqual(r.summary.shopPurchases, 1);
+  assert.strictEqual(r.summary.awardYears, 1);
+  assert.strictEqual(r.summary.notes, 2);
+  assert.strictEqual(r.summary.firstDate, "2026-12-01");
+  assert.strictEqual(r.summary.lastDate, "2026-12-10");
+});
+
+test("envelope da nuvem (corrente-save.json) é reconhecido", () => {
+  const envelope = {
+    v: 1,
+    savedAt: "2026-12-20T03:32:00.000Z",
+    imgs: ["img1"],
+    data: direct,
+  };
+  const r = D.parseImport(JSON.stringify(envelope));
+  assert.strictEqual(r.format, "envelope-nuvem");
+  assert.strictEqual(r.savedAt, "2026-12-20T03:32:00.000Z");
+  assert.deepStrictEqual(r.imageIds, ["img1"]);
+  assert.strictEqual(r.summary.subjects, 2);
+});
+
+test("variações de envelope são aceitas", () => {
+  assert.strictEqual(D.parseImport({ state: direct }).format, "envelope-state");
+  assert.strictEqual(
+    D.parseImport({ data: { data: direct } }).format,
+    "envelope-aninhado"
+  );
+});
+
+test("JSON inválido, vazio e incompleto são rejeitados", () => {
+  throwsCode(() => D.parseImport("{não é json"), "invalid-json");
+  throwsCode(() => D.parseImport("{}"), "invalid-backup");
+  throwsCode(() => D.parseImport('{"subjects":"não"}'), "invalid-backup");
+  throwsCode(() => D.parseImport("[]"), "invalid-backup");
+  throwsCode(() => D.parseImport('{"data":{"x":1}}'), "invalid-backup");
+});
+
+test("limite de tamanho é respeitado", () => {
+  throwsCode(
+    () => D.parseImport(JSON.stringify(direct), { maxBytes: 10 }),
+    "too-large"
+  );
+});
+
+test("prototype pollution é neutralizada", () => {
+  const evil =
+    '{"subjects":[],"__proto__":{"polluted":true},"a":{"constructor":{"prototype":{"polluted":true}}}}';
+  const r = D.parseImport(evil);
+  assert.strictEqual({}.polluted, undefined);
+  assert.strictEqual(Object.prototype.polluted, undefined);
+  assert.ok(!Object.prototype.hasOwnProperty.call(r.state, "__proto__"));
+  assert.ok(!Object.prototype.hasOwnProperty.call(r.state.a, "constructor"));
+});
+
+test("cor e id perigosos são normalizados (anti-XSS)", () => {
+  const r = D.parseImport({
+    subjects: [
+      {
+        id: 'x"><script>alert(1)</script>',
+        name: "Teste",
+        color: "red;}</style><script>alert(1)</script>",
+        days: { "2026-01-01": 30, "data-ruim": 999, "2026-01-02": -5 },
+        sessions: [["lixo", "lixo"], ["2026-01-01T10:00:00", "2026-01-01T11:00:00"]],
+        topics: [{ id: "a'b", name: "T", date: "10/12/2026" }],
+      },
+    ],
+  });
+  const s = r.state.subjects[0];
+  assert.match(s.id, /^[A-Za-z0-9][A-Za-z0-9._-]*$/);
+  assert.match(s.color, /^#[0-9a-fA-F]{6}$/);
+  assert.deepStrictEqual(Object.keys(s.days), ["2026-01-01"]);
+  assert.strictEqual(s.sessions.length, 1);
+  assert.strictEqual(s.topics[0].date, undefined);
+  assert.ok(r.warnings.length >= 1);
+});
+
+test("IDs repetidos ganham sufixo, sem duplicar na reimportação", () => {
+  const dup = {
+    subjects: [
+      { id: "s1", name: "A", topics: [{ id: "t1", name: "x" }, { id: "t1", name: "y" }] },
+      { id: "s1", name: "B", topics: [] },
+    ],
+  };
+  const once = D.parseImport(JSON.stringify(dup));
+  const ids = once.state.subjects.map((s) => s.id);
+  assert.strictEqual(new Set(ids).size, 2);
+  const topicIds = once.state.subjects[0].topics.map((t) => t.id);
+  assert.strictEqual(new Set(topicIds).size, 2);
+  // importar o resultado de novo não muda contagens nem ids
+  const twice = D.parseImport(JSON.stringify(once.state));
+  assert.deepStrictEqual(twice.summary, once.summary);
+  assert.deepStrictEqual(
+    twice.state.subjects.map((s) => s.id),
+    ids
+  );
+});
+
+test("importar duas vezes o mesmo arquivo não duplica nada", () => {
+  const a = D.parseImport(JSON.stringify(direct));
+  const b = D.parseImport(JSON.stringify(a.state));
+  assert.deepStrictEqual(b.summary, a.summary);
+  assert.strictEqual(D.hashState(b.state), D.hashState(a.state));
+});
+
+test("imagens embutidas válidas são extraídas; inválidas, ignoradas", () => {
+  const withImgs = JSON.parse(JSON.stringify(direct));
+  withImgs._imgs = {
+    ok1: "data:image/png;base64,iVBORw0KGgo=",
+    ruim: "javascript:alert(1)",
+    "id ruim": "data:image/png;base64,AAAA",
+  };
+  const r = D.parseImport(JSON.stringify(withImgs));
+  assert.deepStrictEqual(Object.keys(r.images), ["ok1"]);
+  assert.ok(!("_imgs" in r.state));
+  assert.ok(r.warnings.length >= 1);
+});
+
+test("hash é estável e sensível a mudança", () => {
+  const a = D.hashState(direct);
+  const reordered = JSON.parse(JSON.stringify(direct));
+  assert.strictEqual(D.hashState(reordered), a);
+  reordered.subjects[0].days["2026-12-03"] = 10;
+  assert.notStrictEqual(D.hashState(reordered), a);
+});
+
+test("decisão de sincronização nunca sobrescreve em silêncio", () => {
+  assert.strictEqual(
+    D.decideSync({ localHash: "a", remoteHash: null, baseHash: null }).action,
+    "push"
+  );
+  assert.strictEqual(
+    D.decideSync({ localHash: "a", remoteHash: "a", baseHash: "x" }).action,
+    "none"
+  );
+  assert.strictEqual(
+    D.decideSync({ localHash: "b", remoteHash: "a", baseHash: "a" }).action,
+    "push"
+  );
+  assert.strictEqual(
+    D.decideSync({ localHash: "a", remoteHash: "b", baseHash: "a" }).action,
+    "pull"
+  );
+  assert.strictEqual(
+    D.decideSync({ localHash: "b", remoteHash: "c", baseHash: "a" }).action,
+    "conflict"
+  );
+  assert.strictEqual(
+    D.decideSync({ localHash: "b", remoteHash: "c", baseHash: null }).action,
+    "conflict"
+  );
+});
+
+test("exportação gera backup reimportável com conciliação igual", () => {
+  const exported = D.makeExport(direct, { ok1: "data:image/png;base64,AAAA" });
+  const r = D.parseImport(JSON.stringify(exported));
+  const before = D.summarize(D.normalizeState(direct).state);
+  assert.deepStrictEqual(r.summary, before);
+  assert.deepStrictEqual(Object.keys(r.images), ["ok1"]);
+});
+
+test("datas/fuso: chaves de dia são preservadas como texto", () => {
+  const r = D.parseImport({
+    subjects: [
+      {
+        id: "s1",
+        name: "Fuso",
+        days: { "2026-12-31": 45 },
+        sessions: [["2026-12-31T23:30:00-03:00", "2027-01-01T00:30:00-03:00"]],
+        topics: [],
+      },
+    ],
+  });
+  assert.deepStrictEqual(Object.keys(r.state.subjects[0].days), ["2026-12-31"]);
+  assert.strictEqual(r.state.subjects[0].sessions.length, 1);
+  assert.strictEqual(r.summary.lastDate, "2026-12-31");
+});
+
+test("nuvem sem configuração fica desligada (local-first)", () => {
+  assert.strictEqual(CLOUD.isConfigured(), false);
+  assert.match(CLOUD.restUrl("?x=1"), /corrente_state/);
+});
+
+console.log("\n" + passed + " testes passaram.");
