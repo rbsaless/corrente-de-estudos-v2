@@ -22,6 +22,7 @@
   var pendingConflict = null;
   var statusText = "Modo local. Seus dados ficam neste aparelho.";
   var sessionInfo = null;
+  var sendingMagicLink = false;
 
   function el(tag, text, cls) {
     var n = document.createElement(tag);
@@ -341,7 +342,11 @@
       var session = await CLOUD.currentSession();
       sessionInfo = session;
       if (!session) {
-        setStatus("Banco configurado. Entre com o Google para sincronizar.");
+        var authError = CLOUD.getLastAuthError && CLOUD.getLastAuthError();
+        setStatus(
+          authError ||
+            "Banco configurado. Entre com seu e-mail para sincronizar."
+        );
         refreshPanel();
         return { action: "login" };
       }
@@ -421,7 +426,7 @@
   async function resolveConflict(which) {
     if (!pendingConflict) return;
     var session = await CLOUD.currentSession();
-    if (!session) throw new Error("Entre com o Google para resolver o conflito.");
+    if (!session) throw new Error("Entre com seu e-mail para resolver o conflito.");
     if (which === "remote") {
       await applyState(pendingConflict.remoteState, {
         reason: "antes-de-resolver-conflito-com-banco",
@@ -468,11 +473,11 @@
         : "↩ Restaurar backup anterior";
     }
     if (conflictBox) conflictBox.hidden = !pendingConflict;
-    var loginBtn = panel.querySelector("[data-v2='login']");
+    var loginBox = panel.querySelector("[data-v2='login-box']");
     var logoutBtn = panel.querySelector("[data-v2='logout']");
     var syncBtn = panel.querySelector("[data-v2='sync']");
     var configured = CLOUD && CLOUD.isConfigured();
-    if (loginBtn) loginBtn.hidden = !configured || !!sessionInfo;
+    if (loginBox) loginBox.hidden = !configured || !!sessionInfo;
     if (logoutBtn) logoutBtn.hidden = !configured || !sessionInfo;
     if (syncBtn) syncBtn.hidden = !configured;
   }
@@ -487,7 +492,7 @@
       el(
         "p",
         "Importação com prévia e backup anterior, exportação completa e, " +
-          "quando o banco online estiver configurado, login com Google e " +
+          "quando o banco online estiver configurado, login por e-mail e " +
           "sincronização sem sobrescrever em silêncio. Sem configuração, " +
           "o app continua local, sem login.",
         "sub"
@@ -505,16 +510,47 @@
     exportBtn.dataset.v2 = "export";
     prevBtn = btn("↩ Restaurar backup anterior");
     prevBtn.dataset.v2 = "previous";
-    var loginBtn = btn("Entrar com Google");
-    loginBtn.dataset.v2 = "login";
     var syncBtn = btn("☁ Sincronizar agora");
     syncBtn.dataset.v2 = "sync";
     var logoutBtn = btn("Sair do banco online");
     logoutBtn.dataset.v2 = "logout";
-    [importBtn, exportBtn, prevBtn, loginBtn, syncBtn, logoutBtn].forEach(
+    [importBtn, exportBtn, prevBtn, syncBtn, logoutBtn].forEach(
       function (b) { row.appendChild(b); }
     );
     panel.appendChild(row);
+
+    var loginBox = el("div", null, "cg-row ce-v2-login");
+    loginBox.dataset.v2 = "login-box";
+    var emailLabel = el("label", "E-mail para sincronizar", "ce-v2-login-label");
+    emailLabel.htmlFor = "ce-v2-email";
+    var emailInput = document.createElement("input");
+    emailInput.type = "email";
+    emailInput.id = "ce-v2-email";
+    emailInput.name = "email";
+    emailInput.autocomplete = "email";
+    emailInput.inputMode = "email";
+    emailInput.placeholder = "seu@email.com";
+    emailInput.className = "ce-v2-email";
+    emailInput.dataset.v2 = "email";
+    var loginBtn = btn("Enviar link de entrada", "btn main");
+    loginBtn.dataset.v2 = "login-email";
+    var loginHint = el(
+      "p",
+      "Sem senha: enviamos um link para o seu e-mail. Toque nele para " +
+        "voltar ao aplicativo já conectado e sincronizar.",
+      "sub ce-v2-login-hint"
+    );
+    loginBox.appendChild(emailLabel);
+    loginBox.appendChild(emailInput);
+    loginBox.appendChild(loginBtn);
+    loginBox.appendChild(loginHint);
+    panel.appendChild(loginBox);
+    emailInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        loginBtn.click();
+      }
+    });
 
     conflictBox = el("div", null, "ce-v2-conflict");
     conflictBox.hidden = true;
@@ -568,8 +604,36 @@
             notify("Backup anterior restaurado ✓");
             scheduleSync();
           }
-        } else if (b.dataset.v2 === "login") CLOUD.loginGoogle();
-        else if (b.dataset.v2 === "logout") {
+        } else if (b.dataset.v2 === "login-email") {
+          if (sendingMagicLink) return;
+          var emailInput = panel.querySelector("[data-v2='email']");
+          var email = emailInput ? emailInput.value : "";
+          if (!CLOUD.isValidEmail(email)) {
+            setStatus("Digite um e-mail válido para receber o link de entrada.");
+            if (emailInput) emailInput.focus();
+            return;
+          }
+          sendingMagicLink = true;
+          b.disabled = true;
+          if (emailInput) emailInput.disabled = true;
+          var originalLabel = b.textContent;
+          b.textContent = "Enviando link…";
+          setStatus("Enviando o link de entrada para o seu e-mail…");
+          try {
+            var sent = await CLOUD.sendMagicLink(email);
+            setStatus(
+              "Link enviado para " +
+                sent.email +
+                " ✓ Abra seu e-mail e toque no link para voltar ao " +
+                "aplicativo já conectado. Se não chegar, confira o spam."
+            );
+          } finally {
+            sendingMagicLink = false;
+            b.disabled = false;
+            b.textContent = originalLabel;
+            if (emailInput) emailInput.disabled = false;
+          }
+        } else if (b.dataset.v2 === "logout") {
           await CLOUD.logout();
           sessionInfo = null;
           setStatus("Você saiu do banco online. O app continua local.");
@@ -623,7 +687,9 @@
   function init() {
     buildPanel();
     if (CLOUD && CLOUD.isConfigured()) {
-      CLOUD.captureOAuthCallback();
+      CLOUD.captureAuthCallback();
+      var authError = CLOUD.getLastAuthError && CLOUD.getLastAuthError();
+      if (authError) setStatus(authError);
       syncNow({}).catch(function (e) {
         setStatus("Banco online: " + e.message);
         refreshPanel();

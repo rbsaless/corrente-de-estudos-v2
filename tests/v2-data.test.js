@@ -6,8 +6,18 @@ const D = require("../js/v2-data.js");
 const CLOUD = require("../js/v2-cloud.js");
 
 let passed = 0;
+const pending = [];
 function test(name, fn) {
-  fn();
+  const result = fn();
+  if (result && typeof result.then === "function") {
+    pending.push(
+      result.then(() => {
+        passed++;
+        console.log("ok - " + name);
+      })
+    );
+    return;
+  }
   passed++;
   console.log("ok - " + name);
 }
@@ -236,4 +246,73 @@ test("nuvem sem configuração fica desligada (local-first)", () => {
   assert.match(CLOUD.restUrl("?x=1"), /corrente_state/);
 });
 
-console.log("\n" + passed + " testes passaram.");
+test("validação de e-mail do magic link", () => {
+  assert.strictEqual(CLOUD.normalizeEmail("  Pessoa@Exemplo.COM "), "pessoa@exemplo.com");
+  assert.strictEqual(CLOUD.isValidEmail("pessoa@exemplo.com"), true);
+  assert.strictEqual(CLOUD.isValidEmail("pessoa+estudos@exemplo.com.br"), true);
+  assert.strictEqual(CLOUD.isValidEmail(""), false);
+  assert.strictEqual(CLOUD.isValidEmail("sem-arroba"), false);
+  assert.strictEqual(CLOUD.isValidEmail("a@b"), false);
+  assert.strictEqual(CLOUD.isValidEmail("a b@exemplo.com"), false);
+  assert.strictEqual(CLOUD.isValidEmail("a..b@exemplo.com"), false);
+});
+
+test("pedido do magic link é montado sem rede real", () => {
+  const req = CLOUD.buildMagicLinkRequest(
+    " Pessoa@Exemplo.com ",
+    "https://rbsaless.github.io/corrente-de-estudos-v2/",
+    { url: "https://projeto.supabase.co/", anonKey: "chave-anon-de-teste" }
+  );
+  assert.strictEqual(req.url, "https://projeto.supabase.co/auth/v1/otp");
+  assert.strictEqual(req.options.method, "POST");
+  assert.strictEqual(req.options.headers.apikey, "chave-anon-de-teste");
+  assert.strictEqual(
+    req.options.headers.Authorization,
+    "Bearer chave-anon-de-teste"
+  );
+  assert.deepStrictEqual(JSON.parse(req.options.body), {
+    email: "pessoa@exemplo.com",
+    create_user: true,
+    options: {
+      email_redirect_to: "https://rbsaless.github.io/corrente-de-estudos-v2/",
+    },
+  });
+});
+
+test("callback do magic link captura sessão e traduz erro", () => {
+  const ok = CLOUD.parseAuthCallback(
+    "#access_token=token-teste&refresh_token=refresh-teste&expires_in=3600&type=magiclink"
+  );
+  assert.strictEqual(ok.type, "magiclink");
+  assert.strictEqual(ok.session.access_token, "token-teste");
+  assert.strictEqual(ok.session.refresh_token, "refresh-teste");
+  assert.strictEqual(ok.error, null);
+
+  const expired = CLOUD.parseAuthCallback(
+    "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired"
+  );
+  assert.strictEqual(expired.session, null);
+  assert.match(expired.error, /expirou ou já foi usado/);
+  assert.strictEqual(CLOUD.parseAuthCallback(""), null);
+  assert.strictEqual(CLOUD.parseAuthCallback("#outra-coisa=1"), null);
+});
+
+test("sendMagicLink rejeita e-mail inválido e falta de configuração", async () => {
+  await assert.rejects(
+    () => CLOUD.sendMagicLink("não-é-email"),
+    /e-mail válido/
+  );
+  await assert.rejects(
+    () => CLOUD.sendMagicLink("pessoa@exemplo.com"),
+    /ainda não configurado/
+  );
+});
+
+Promise.all(pending)
+  .then(() => {
+    console.log("\n" + passed + " testes passaram.");
+  })
+  .catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  });

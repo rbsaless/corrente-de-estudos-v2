@@ -24,7 +24,10 @@ Cobrem a lógica pura de `js/v2-data.js` e o estado desligado de
   (nunca sobrescrever em silêncio);
 - exportação reimportável com conciliação idêntica;
 - chaves de dia preservadas como texto (sem deslocamento de fuso);
-- banco online sem configuração permanece desligado (local-first).
+- banco online sem configuração permanece desligado (local-first);
+- login por e-mail: validação do endereço, montagem do pedido do
+  magic link (sem rede real), captura de sessão do retorno
+  (`type=magiclink`) e tradução do erro de link expirado.
 
 ## Verificação de sintaxe
 
@@ -57,7 +60,7 @@ conferida em um navegador/celular real antes de publicar.
 
 ## O que não é testado aqui
 
-- Login Google e RLS do Supabase: exigem projeto real. O roteiro de
+- Login por e-mail e RLS do Supabase: exigem projeto real. O roteiro de
   verificação de isolamento está em
   [banco-de-dados.md](banco-de-dados.md) e **não** foi executado nesta
   entrega local.

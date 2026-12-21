@@ -20,8 +20,9 @@ segurança, confiabilidade e uso no celular.
   substituir qualquer coisa, guarda o **backup anterior** para voltar
   atrás e nunca sobrescreve em silêncio.
 - **Banco online gratuito opcional** (Supabase: Postgres + Auth + RLS),
-  com login Google e sincronização com detecção de conflito. Sem
-  configuração, o app continua **local-first, sem login**.
+  com login por e-mail (magic link, sem senha) e sincronização com
+  detecção de conflito. Sem configuração, o app continua
+  **local-first, sem login**.
 - **Limpeza de código morto** comprovadamente sem uso
   (ver [docs/limpeza-codigo.md](docs/limpeza-codigo.md)).
 - **Testes automatizados** da camada de dados e **documentação**.
@@ -36,7 +37,8 @@ python3 -m http.server 8000
 ```
 
 Abrir o `index.html` direto do disco também funciona para o uso local,
-mas o login Google do banco online exige uma URL http(s) cadastrada.
+mas o link de entrada por e-mail do banco online exige uma URL
+http(s) cadastrada.
 
 ## Como publicar no GitHub Pages
 
@@ -66,7 +68,7 @@ Detalhes em [docs/migracao-json.md](docs/migracao-json.md).
 
 Passo a passo completo, com o SQL e as regras de segurança, em
 [docs/banco-de-dados.md](docs/banco-de-dados.md). Resumo: criar um
-projeto gratuito no Supabase, rodar o SQL, ativar o login Google e
+projeto gratuito no Supabase, rodar o SQL, ativar o login por e-mail e
 preencher `js/v2-config.js` com a URL do projeto e a chave **anon**
 (pública por desenho; quem protege os dados são as regras RLS).
 **Nunca** coloque a chave `service_role` no aplicativo.
@@ -84,7 +86,7 @@ Ver [docs/testes.md](docs/testes.md).
 - [docs/arquitetura-v2.md](docs/arquitetura-v2.md) — como o app é
   organizado, estado, persistência e a camada v2.
 - [docs/banco-de-dados.md](docs/banco-de-dados.md) — Supabase, SQL,
-  RLS, login Google e roteiro de verificação de isolamento.
+  RLS, login por e-mail e roteiro de verificação de isolamento.
 - [docs/migracao-json.md](docs/migracao-json.md) — formatos aceitos,
   prévia, backup anterior, rollback e por que não há mesclagem.
 - [docs/decisoes.md](docs/decisoes.md) — decisões do projeto e a

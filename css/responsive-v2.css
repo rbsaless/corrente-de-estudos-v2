@@ -41,6 +41,27 @@ video {
   margin: 8px 0 12px;
   overflow-wrap: anywhere;
 }
+.ce-v2-login {
+  margin-top: 12px;
+}
+.ce-v2-login-label {
+  font-weight: 700;
+}
+.ce-v2-email {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.ce-v2-login-hint {
+  flex: 1 1 100%;
+  margin: 0;
+}
 .ce-v2-conflict {
   margin-top: 12px;
   padding: 12px;
@@ -196,6 +217,14 @@ video {
   }
   .ce-v2-actions .btn {
     flex: 1 1 100%;
+    justify-content: center;
+  }
+  .ce-v2-login-label,
+  .ce-v2-email,
+  .ce-v2-login .btn {
+    flex: 1 1 100%;
+  }
+  .ce-v2-login .btn {
     justify-content: center;
   }
 }

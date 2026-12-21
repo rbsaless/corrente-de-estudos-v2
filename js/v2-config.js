@@ -6,7 +6,7 @@
    1. Crie um projeto gratuito em supabase.com.
    2. Rode o SQL de docs/banco-de-dados.md no SQL Editor (cria a tabela
       e as regras de segurança por usuário — RLS).
-   3. Ative o login com Google em Authentication > Providers e cadastre
+   3. Ative o login por e-mail em Authentication > Providers e cadastre
       a URL do aplicativo em Authentication > URL Configuration.
    4. Cole abaixo a URL do projeto e a chave "anon public"
       (Project Settings > API).

@@ -15,8 +15,8 @@ funcionalidades.
   normalização defensivas, prévia com conciliação de contagens, backup
   anterior com restauração e exportação completa.
 - Banco online opcional (`js/v2-config.js`, `js/v2-cloud.js`): Supabase
-  Postgres + Auth (login Google) + RLS, sincronização com detecção de
-  conflito e nenhuma sobrescrita silenciosa. Sem configuração, o app
+  Postgres + Auth (login por e-mail/magic link) + RLS, sincronização
+  com detecção de conflito e nenhuma sobrescrita silenciosa. Sem configuração, o app
   continua local e sem login.
 - Painel “Dados e sincronização (v2)” em Configurações.
 - Testes automatizados (`tests/v2-data.test.js`) e documentação em

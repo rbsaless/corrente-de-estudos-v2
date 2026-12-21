@@ -3,7 +3,8 @@
    aplicativo continua local, sem login.
 
    Com configuração:
-   - login com Google pelo Supabase Auth (redirecionamento);
+   - login por e-mail (magic link) pelo Supabase Auth — caminho escolhido;
+   - login com Google continua disponível no código como opção futura;
    - um registro por usuário na tabela corrente_state (estado em JSONB);
    - leitura/gravação pela API REST (PostgREST), sem biblioteca externa;
    - quem protege os dados são as regras RLS do banco (docs/banco-de-dados.md);
@@ -25,6 +26,7 @@
   var SESSION_KEY = "corrente-v2-supabase-session";
   var META_KEY = "corrente-v2-sync-meta";
   var MAX_CLOUD_BYTES = 8 * 1024 * 1024;
+  var lastAuthError = null;
 
   function config() {
     var c = (root && root.CE_V2_CONFIG) || {};
@@ -50,6 +52,48 @@
   function restUrl(query) {
     var c = config();
     return c.url + "/rest/v1/" + c.table + (query || "");
+  }
+
+  function normalizeEmail(email) {
+    return String(email || "").trim().toLowerCase();
+  }
+  function isValidEmail(email) {
+    var value = normalizeEmail(email);
+    return (
+      value.length >= 3 &&
+      value.length <= 254 &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) &&
+      value.indexOf("..") < 0
+    );
+  }
+  function appRedirectUrl() {
+    if (!root || !root.location) return "";
+    return root.location.origin + root.location.pathname;
+  }
+  /* Monta o pedido do magic link sem fazer rede (testável). O corpo segue
+     o formato do Supabase Auth (GoTrue) para POST /auth/v1/otp. */
+  function buildMagicLinkRequest(email, redirectTo, configOverride) {
+    var c = configOverride || config();
+    var url = String(c.url || c.supabaseUrl || "").trim().replace(/\/+$/, "");
+    var anonKey = String(c.anonKey || c.supabaseAnonKey || "").trim();
+    return {
+      url: url + "/auth/v1/otp",
+      options: {
+        method: "POST",
+        headers: {
+          apikey: anonKey,
+          Authorization: "Bearer " + anonKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: normalizeEmail(email),
+          create_user: true,
+          options: {
+            email_redirect_to: redirectTo || appRedirectUrl(),
+          },
+        }),
+      },
+    };
   }
 
   function storage() {
@@ -89,25 +133,60 @@
     return meta;
   }
 
-  /* Volta do login Google: o Supabase entrega os tokens no fragmento
-     (#access_token=...). Guardamos a sessão e limpamos a URL para o
-     token não ficar no histórico/compartilhamento. */
-  function captureOAuthCallback() {
-    if (!root || !root.location) return null;
-    var hash = String(root.location.hash || "");
-    if (hash.indexOf("access_token=") < 0) return null;
-    var params = new URLSearchParams(hash.slice(1));
+  function authErrorMessage(params) {
+    var code = String(params.get("error_code") || "");
+    var description = String(params.get("error_description") || "");
+    if (
+      code === "otp_expired" ||
+      /expired|invalid/i.test(description)
+    )
+      return "O link de entrada expirou ou já foi usado. Peça um novo link pelo e-mail.";
+    if (code === "access_denied" || params.get("error") === "access_denied")
+      return "A entrada pelo link foi recusada. Peça um novo link e tente de novo.";
+    return "Não consegui concluir a entrada pelo link. Peça um novo link e tente de novo.";
+  }
+  /* Interpreta a volta do Supabase Auth no fragmento da URL. Serve tanto
+     para o magic link (type=magiclink) quanto para o Google (opção
+     futura): sucesso traz #access_token=...; falha traz
+     #error=...&error_code=...&error_description=... */
+  function parseAuthCallback(hash) {
+    var raw = String(hash || "").replace(/^#/, "");
+    if (!raw) return null;
+    var params = new URLSearchParams(raw);
+    if (params.get("error") || params.get("error_code")) {
+      return {
+        session: null,
+        type: params.get("type") || "",
+        error: authErrorMessage(params),
+        errorCode: params.get("error_code") || params.get("error") || "",
+      };
+    }
     var access = params.get("access_token");
     if (!access) return null;
-    var session = {
-      access_token: access,
-      refresh_token: params.get("refresh_token") || "",
-      expires_at:
-        Math.floor(Date.now() / 1000) +
-        (parseInt(params.get("expires_in") || "3600", 10) || 3600),
-      user: null,
+    return {
+      session: {
+        access_token: access,
+        refresh_token: params.get("refresh_token") || "",
+        expires_at:
+          Math.floor(Date.now() / 1000) +
+          (parseInt(params.get("expires_in") || "3600", 10) || 3600),
+        user: null,
+      },
+      type: params.get("type") || "",
+      error: null,
+      errorCode: "",
     };
-    writeJson(SESSION_KEY, session);
+  }
+  function getLastAuthError() {
+    return lastAuthError;
+  }
+  /* Volta do login (magic link ou Google): guardamos a sessão e limpamos
+     a URL para o token não ficar no histórico/compartilhamento. Em erro,
+     limpamos também e guardamos a mensagem para a interface mostrar. */
+  function captureAuthCallback() {
+    if (!root || !root.location) return null;
+    var parsed = parseAuthCallback(root.location.hash || "");
+    if (!parsed) return null;
     try {
       root.history.replaceState(
         null,
@@ -115,8 +194,15 @@
         root.location.pathname + root.location.search
       );
     } catch (e) {}
-    return session;
+    if (parsed.error) {
+      lastAuthError = parsed.error;
+      return null;
+    }
+    lastAuthError = null;
+    writeJson(SESSION_KEY, parsed.session);
+    return parsed.session;
   }
+  var captureOAuthCallback = captureAuthCallback;
 
   function headers(session, extra) {
     var c = config();
@@ -179,7 +265,7 @@
     return session;
   }
   async function currentSession() {
-    var s = getSession() || captureOAuthCallback();
+    var s = getSession() || captureAuthCallback();
     if (!s) return null;
     try {
       return await ensureUser(s);
@@ -187,6 +273,43 @@
       if (e.status === 401 || e.status === 403) writeJson(SESSION_KEY, null);
       throw e;
     }
+  }
+  function magicLinkError(err) {
+    var msg = String((err && err.message) || "");
+    var status = err && err.status;
+    if (status === 429 || /rate limit|too many/i.test(msg))
+      return new Error(
+        "Muitos links pedidos em pouco tempo. Aguarde alguns minutos e tente de novo."
+      );
+    if (/signups? (are )?not allowed|signup.*disabled/i.test(msg))
+      return new Error(
+        "Novos cadastros por e-mail estão desativados no banco online."
+      );
+    if (/redirect/i.test(msg))
+      return new Error(
+        "A URL de retorno do aplicativo não está liberada no banco online."
+      );
+    if (/invalid.*email|email.*invalid|unable to validate email/i.test(msg))
+      return new Error("Confira o e-mail digitado e tente de novo.");
+    var translated = new Error(
+      "Não consegui enviar o link de entrada. Confira a internet e tente de novo."
+    );
+    translated.status = status;
+    return translated;
+  }
+  async function sendMagicLink(email, redirectTo) {
+    var value = normalizeEmail(email);
+    if (!isValidEmail(value))
+      throw new Error("Digite um e-mail válido para receber o link de entrada.");
+    if (!isConfigured())
+      throw new Error("Banco online ainda não configurado (js/v2-config.js).");
+    var req = buildMagicLinkRequest(value, redirectTo || appRedirectUrl());
+    try {
+      await request(req.url, req.options);
+    } catch (e) {
+      throw magicLinkError(e);
+    }
+    return { email: value };
   }
   function loginGoogle() {
     if (!isConfigured())
@@ -243,9 +366,16 @@
     isConfigured: isConfigured,
     authorizeUrl: authorizeUrl,
     restUrl: restUrl,
+    normalizeEmail: normalizeEmail,
+    isValidEmail: isValidEmail,
+    buildMagicLinkRequest: buildMagicLinkRequest,
+    parseAuthCallback: parseAuthCallback,
+    captureAuthCallback: captureAuthCallback,
     captureOAuthCallback: captureOAuthCallback,
+    getLastAuthError: getLastAuthError,
     currentSession: currentSession,
     getSession: getSession,
+    sendMagicLink: sendMagicLink,
     loginGoogle: loginGoogle,
     logout: logout,
     fetchRemote: fetchRemote,

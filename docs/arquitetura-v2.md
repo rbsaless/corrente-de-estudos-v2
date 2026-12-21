@@ -37,7 +37,7 @@ além dos pontos de integração listados abaixo.
 | `css/responsive-v2.css` | Responsividade do celular preservando a identidade visual. |
 | `js/v2-data.js` | Lógica pura e testável (navegador + Node): parse de importação, validação/normalização, resumo de prévia, hash do estado e decisão de sincronização/conflito. |
 | `js/v2-config.js` | Configuração opcional do Supabase (sem segredos; campos vazios = modo local). |
-| `js/v2-cloud.js` | Supabase via REST/Auth sem biblioteca externa: login Google, sessão, leitura/gravação de um estado por usuário. |
+| `js/v2-cloud.js` | Supabase via REST/Auth sem biblioteca externa: login por e-mail (magic link), sessão, leitura/gravação de um estado por usuário. |
 | `js/v2-ui.js` | Painel em Configurações, importação com prévia, exportação, backup anterior, status e resolução de conflito. Sem `innerHTML` com dados do usuário. |
 
 ### Pontos de integração (mínimos)

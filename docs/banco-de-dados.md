@@ -4,8 +4,9 @@ O Corrente de Estudos v2 funciona **sem banco e sem login**. Este
 documento é para ativar a sincronização online gratuita com Supabase
 (Postgres + Auth + Row Level Security).
 
-> Nesta entrega local, nenhum projeto Supabase foi criado e nenhuma
-> credencial foi inventada: a integração está pronta para configurar.
+> O caminho escolhido é o **login por e-mail (magic link, sem senha)**.
+> Login com Google continua possível no código, mas é opção futura e
+> não é necessário para usar o banco.
 
 ## 1. Criar o projeto
 
@@ -51,16 +52,26 @@ create policy "apagar o proprio estado"
 Sem essas políticas, **não** configure o app: a chave anon sozinha não
 protege nada — quem protege é o RLS.
 
-## 3. Ativar o login com Google
+## 3. Ativar o login por e-mail (magic link)
 
-1. **Authentication › Providers › Google**: ative e siga o assistente
-   (ele pede um Client ID/Secret do Google Cloud; o próprio painel
-   mostra a URL de callback para cadastrar no Google).
+1. **Authentication › Providers › Email**: deixe o provedor de e-mail
+   ativado e permita novos cadastros (o aplicativo pede o link com
+   `create_user: true`, então o primeiro acesso cria a conta).
 2. **Authentication › URL Configuration**:
-   - **Site URL**: a URL publicada do app
-     (ex.: `https://SEU-USUARIO.github.io/Corrente-de-Estudos-v2/`).
-   - **Redirect URLs**: a mesma URL (e `http://localhost:8000/` se
-     for testar localmente).
+   - **Site URL**: `https://rbsaless.github.io/corrente-de-estudos-v2/`
+   - **Redirect URLs**: adicione exatamente
+     `https://rbsaless.github.io/corrente-de-estudos-v2/`
+     (e `http://localhost:8000/` somente se for testar localmente).
+3. No aplicativo, em **Configurações › Dados e sincronização (v2)**,
+   a pessoa digita o e-mail e toca em **Enviar link de entrada**. O
+   Supabase envia um link; ao tocar nele, o navegador volta para a URL
+   acima já com a sessão, e o aplicativo sincroniza.
+4. O link expira e só pode ser usado uma vez. Se expirar, o aplicativo
+   avisa e basta pedir um novo. Confira também a caixa de spam.
+
+> Login com Google (opção futura): exigiria ativar o provedor Google e
+> cadastrar Client ID/Secret do Google Cloud. Não é necessário para o
+> caminho por e-mail.
 
 ## 4. Configurar o aplicativo
 
@@ -82,7 +93,7 @@ window.CE_V2_CONFIG = {
 ## 5. Como a sincronização se comporta
 
 - Sem configuração ou sem login: modo local, como antes.
-- Ao entrar com o Google: se o banco estiver vazio, o estado do
+- Ao entrar pelo link do e-mail: se o banco estiver vazio, o estado do
   aparelho é enviado; se o aparelho estiver vazio e o banco tiver
   dados, eles são baixados (com backup anterior guardado).
 - Alterações locais são enviadas com alguns segundos de espera
@@ -102,9 +113,9 @@ window.CE_V2_CONFIG = {
 Estes testes exigem um projeto real e **não foram executados** nesta
 entrega local. Depois de configurar, verifique:
 
-1. Entre com a conta Google A, sincronize e confirme a linha na tabela
-   (**Table Editor › corrente_state**).
-2. Em outro navegador/perfil, entre com uma conta Google B: o app deve
+1. Entre com o e-mail A (link de entrada), sincronize e confirme a
+   linha na tabela (**Table Editor › corrente_state**).
+2. Em outro navegador/perfil, entre com um e-mail B: o app deve
    começar vazio para B e **não** mostrar os dados de A.
 3. Com o token da conta B, tente ler a linha de A pela API REST
    (`GET /rest/v1/corrente_state`): a resposta deve vir vazia.

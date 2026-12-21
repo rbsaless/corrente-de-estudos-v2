@@ -29,8 +29,8 @@ lógica pura já testada.
 
 ### 2. Local-first; login só para sincronizar
 
-O uso local sem login continua igual. Login (Google, via Supabase Auth)
-só é necessário para sincronizar com o banco online. Supabase
+O uso local sem login continua igual. Login por e-mail (magic link,
+via Supabase Auth; Google fica como opção futura) só é necessário para sincronizar com o banco online. Supabase
 (Postgres + Auth + RLS) foi a opção gratuita escolhida, configurável e
 opcional nesta entrega: sem preencher `js/v2-config.js`, nada muda.
 
