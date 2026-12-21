@@ -4,7 +4,8 @@
 
    Com configuração:
    - login por e-mail (magic link) pelo Supabase Auth — caminho escolhido;
-   - login com Google continua disponível no código como opção futura;
+   - login com GitHub (um toque) e login por e-mail como alternativa;
+   login com Google continua no código como opção futura;
    - um registro por usuário na tabela corrente_state (estado em JSONB);
    - leitura/gravação pela API REST (PostgREST), sem biblioteca externa;
    - quem protege os dados são as regras RLS do banco (docs/banco-de-dados.md);
@@ -41,11 +42,13 @@
     var c = config();
     return /^https:\/\/[A-Za-z0-9.-]+$/.test(c.url) && c.anonKey.length >= 20;
   }
-  function authorizeUrl(redirectTo) {
+  function authorizeUrl(redirectTo, provider) {
     var c = config();
     return (
       c.url +
-      "/auth/v1/authorize?provider=google&redirect_to=" +
+      "/auth/v1/authorize?provider=" +
+      encodeURIComponent(provider || "google") +
+      "&redirect_to=" +
       encodeURIComponent(redirectTo)
     );
   }
@@ -320,13 +323,15 @@
     }
     return { email: value };
   }
-  function loginGoogle() {
+  function loginProvider(provider) {
     if (!isConfigured())
       throw new Error("Banco online ainda não configurado (js/v2-config.js).");
     var redirect =
       root.location.origin + root.location.pathname;
-    root.location.assign(authorizeUrl(redirect));
+    root.location.assign(authorizeUrl(redirect, provider));
   }
+  function loginGoogle() { loginProvider("google"); }
+  function loginGitHub() { loginProvider("github"); }
   async function logout() {
     var s = getSession();
     writeJson(SESSION_KEY, null);
@@ -386,6 +391,7 @@
     getSession: getSession,
     sendMagicLink: sendMagicLink,
     loginGoogle: loginGoogle,
+    loginGitHub: loginGitHub,
     logout: logout,
     fetchRemote: fetchRemote,
     pushRemote: pushRemote,

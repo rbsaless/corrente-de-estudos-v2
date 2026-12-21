@@ -540,6 +540,16 @@
         "voltar ao aplicativo já conectado e sincronizar.",
       "sub ce-v2-login-hint"
     );
+    var githubBtn = btn("Entrar com GitHub", "btn main");
+    githubBtn.dataset.v2 = "login-github";
+    var githubHint = el(
+      "p",
+      "Um toque, sem e-mail: você confirma sua conta do GitHub e volta " +
+        "ao aplicativo já conectado. Ou entre pelo link de e-mail abaixo.",
+      "sub ce-v2-login-hint"
+    );
+    loginBox.appendChild(githubBtn);
+    loginBox.appendChild(githubHint);
     loginBox.appendChild(emailLabel);
     loginBox.appendChild(emailInput);
     loginBox.appendChild(loginBtn);
@@ -604,6 +614,9 @@
             notify("Backup anterior restaurado ✓");
             scheduleSync();
           }
+        } else if (b.dataset.v2 === "login-github") {
+          setStatus("Abrindo o GitHub para você confirmar a entrada…");
+          CLOUD.loginGitHub();
         } else if (b.dataset.v2 === "login-email") {
           if (sendingMagicLink) return;
           var emailInput = panel.querySelector("[data-v2='email']");
