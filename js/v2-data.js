@@ -342,15 +342,18 @@
      que diferenças só de representação (ordem de chaves, _v2, imagens
      embutidas, ajustes da migração) não virem "conflito" entre aparelhos. */
   function canonicalHash(state) {
-    var normalized = normalizeState(state).state;
-    delete normalized._imgs;
-    delete normalized._v2;
-    return hashState(normalized);
+    return hashState(canonicalState(state));
   }
   function canonicalState(state) {
     var normalized = normalizeState(state).state;
     delete normalized._imgs;
     delete normalized._v2;
+    // Campos voláteis de relógio do aparelho: mudam a cada tick de 15s
+    // (idTick) sem ação do usuário. Se entrarem na comparação, cada
+    // aparelho "muda" o estado o tempo todo, gera conflito e pode
+    // sobrescrever mudança real do outro (ex.: Ocupado/Fora sumindo).
+    if (normalized.idl && typeof normalized.idl === "object")
+      delete normalized.idl.last;
     return normalized;
   }
 

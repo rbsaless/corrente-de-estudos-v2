@@ -163,9 +163,11 @@
       );
     }
     if (options.images) await restoreImages(options.images);
+    var keepLast = S && S.idl ? S.idl.last : null;
     applyingRemote = true;
     try {
       S = D.normalizeState(state).state;
+      if (keepLast && S.idl && !S.idl.last) S.idl.last = keepLast;
       delete S._imgs;
       if (typeof migrate === "function") migrate();
       save();
