@@ -338,6 +338,22 @@
     );
   }
 
+  /* Hash canônico para sincronização: normaliza antes de comparar, para
+     que diferenças só de representação (ordem de chaves, _v2, imagens
+     embutidas, ajustes da migração) não virem "conflito" entre aparelhos. */
+  function canonicalHash(state) {
+    var normalized = normalizeState(state).state;
+    delete normalized._imgs;
+    delete normalized._v2;
+    return hashState(normalized);
+  }
+  function canonicalState(state) {
+    var normalized = normalizeState(state).state;
+    delete normalized._imgs;
+    delete normalized._v2;
+    return normalized;
+  }
+
   /* Decisão de sincronização. `baseHash` é o hash da última versão que
      aparelho e banco tinham em comum. Sem base conhecida e com conteúdo
      diferente dos dois lados, o resultado é conflito — nunca sobrescreve
@@ -379,6 +395,8 @@
     summarize: summarize,
     sanitize: sanitize,
     hashState: hashState,
+    canonicalHash: canonicalHash,
+    canonicalState: canonicalState,
     decideSync: decideSync,
     makeExport: makeExport,
     validImageDataUrl: validImageDataUrl,

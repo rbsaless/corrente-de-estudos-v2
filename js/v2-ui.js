@@ -309,7 +309,7 @@
 
   /* ---------- sincronização ---------- */
   function localHash() {
-    return D.hashState(S);
+    return D.canonicalHash(S);
   }
   function markDirty() {
     if (applyingRemote) return;
@@ -356,12 +356,15 @@
       var remoteState = remote
         ? D.normalizeState(remote.state).state
         : null;
-      var rh = remoteState ? D.hashState(remoteState) : null;
-      var decision = D.decideSync({
+      var rh = remoteState ? D.canonicalHash(remoteState) : null;
+      var decision =
+        rh && meta.remoteHash === rh && lh === meta.baseHash
+          ? { action: "none", reason: "ja-aplicado-neste-aparelho" }
+          : D.decideSync({
         localHash: lh,
         remoteHash: rh,
-        baseHash: meta.baseHash || null,
-      });
+            baseHash: meta.baseHash || null,
+          });
       var localEmpty = !S.subjects || S.subjects.length === 0;
       if (decision.action === "conflict" && localEmpty && remoteState)
         decision = { action: "pull", reason: "aparelho-vazio" };
@@ -369,6 +372,7 @@
       if (decision.action === "none") {
         CLOUD.setMeta({
           baseHash: lh,
+          remoteHash: rh,
           revision: remote.revision || meta.revision || 0,
           dirty: false,
           lastSyncAt: new Date().toISOString(),
@@ -378,7 +382,8 @@
       } else if (decision.action === "pull") {
         await applyState(remoteState, { reason: "antes-de-baixar-do-banco" });
         CLOUD.setMeta({
-          baseHash: rh,
+          baseHash: localHash(),
+          remoteHash: rh,
           revision: remote.revision || 0,
           dirty: false,
           lastSyncAt: new Date().toISOString(),
@@ -387,9 +392,10 @@
         setStatus("Dados do banco aplicados neste aparelho ✓");
       } else if (decision.action === "push") {
         var revision = Math.max(meta.revision || 0, (remote && remote.revision) || 0) + 1;
-        var saved = await CLOUD.pushRemote(session, S, revision);
+        var saved = await CLOUD.pushRemote(session, D.canonicalState(S), revision);
         CLOUD.setMeta({
           baseHash: lh,
+          remoteHash: lh,
           revision: (saved && saved.revision) || revision,
           dirty: false,
           lastSyncAt: new Date().toISOString(),
@@ -432,7 +438,8 @@
         reason: "antes-de-resolver-conflito-com-banco",
       });
       CLOUD.setMeta({
-        baseHash: pendingConflict.remoteHash,
+        baseHash: localHash(),
+        remoteHash: pendingConflict.remoteHash,
         revision: pendingConflict.remote.revision || 0,
         dirty: false,
         lastSyncAt: new Date().toISOString(),
@@ -440,9 +447,10 @@
       setStatus("Versão do banco mantida ✓");
     } else {
       var revision = ((pendingConflict.remote && pendingConflict.remote.revision) || 0) + 1;
-      await CLOUD.pushRemote(session, S, revision);
+      await CLOUD.pushRemote(session, D.canonicalState(S), revision);
       CLOUD.setMeta({
         baseHash: localHash(),
+        remoteHash: localHash(),
         revision: revision,
         dirty: false,
         lastSyncAt: new Date().toISOString(),
