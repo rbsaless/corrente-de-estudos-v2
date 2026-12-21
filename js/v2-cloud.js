@@ -76,8 +76,14 @@
     var c = configOverride || config();
     var url = String(c.url || c.supabaseUrl || "").trim().replace(/\/+$/, "");
     var anonKey = String(c.anonKey || c.supabaseAnonKey || "").trim();
+    var redirect = redirectTo || appRedirectUrl();
     return {
-      url: url + "/auth/v1/otp",
+      // O GoTrue lê o destino do magic link no parâmetro redirect_to
+      // da URL do pedido; sem ele, o retorno cai na Site URL do projeto.
+      url:
+        url +
+        "/auth/v1/otp?redirect_to=" +
+        encodeURIComponent(redirect),
       options: {
         method: "POST",
         headers: {
@@ -89,7 +95,7 @@
           email: normalizeEmail(email),
           create_user: true,
           options: {
-            email_redirect_to: redirectTo || appRedirectUrl(),
+            email_redirect_to: redirect,
           },
         }),
       },

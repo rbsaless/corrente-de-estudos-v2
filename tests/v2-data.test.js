@@ -263,7 +263,7 @@ test("pedido do magic link é montado sem rede real", () => {
     "https://rbsaless.github.io/corrente-de-estudos-v2/",
     { url: "https://projeto.supabase.co/", anonKey: "chave-anon-de-teste" }
   );
-  assert.strictEqual(req.url, "https://projeto.supabase.co/auth/v1/otp");
+  assert.strictEqual(req.url, "https://projeto.supabase.co/auth/v1/otp?redirect_to=https%3A%2F%2Frbsaless.github.io%2Fcorrente-de-estudos-v2%2F");
   assert.strictEqual(req.options.method, "POST");
   assert.strictEqual(req.options.headers.apikey, "chave-anon-de-teste");
   assert.strictEqual(
