@@ -365,6 +365,15 @@
         remoteHash: rh,
             baseHash: meta.baseHash || null,
           });
+      // Diferença só de representação (resumos iguais) não é conflito:
+      // aplica a versão do banco e segue, sem perguntar ao usuário.
+      if (
+        decision.action === "conflict" &&
+        remoteState &&
+        JSON.stringify(D.summarize(S)) ===
+          JSON.stringify(D.summarize(remoteState))
+      )
+        decision = { action: "pull", reason: "resumos-iguais" };
       var localEmpty = !S.subjects || S.subjects.length === 0;
       if (decision.action === "conflict" && localEmpty && remoteState)
         decision = { action: "pull", reason: "aparelho-vazio" };
