@@ -33,6 +33,26 @@ funcionalidades.
 
 ### Corrigido (sincronização, ainda não publicado)
 
+- Conflito de sincronização: clicar "Usar a versão do banco" agora
+  sempre usa a versão atual do banco, sem redecidir nem abrir janela
+  de enviar, mesmo se a cobrança automática mexeu neste aparelho
+  depois que o aviso apareceu. A janela de escolha só aparece pelo
+  botão "Sincronizar agora" ou pelo pop-up da tela inicial, e oferece
+  as duas versões ("Usar a versão do banco" e "Manter este aparelho")
+  além de "Decidir depois".
+- Ao abrir o aplicativo, se houver conflito, um pop-up já aparece na
+  tela inicial, sem precisar entrar em Configurações > Dados. Fechar
+  em "Decidir depois" não resolve nada e não reabre sozinho na mesma
+  sessão.
+- Depois de baixar a versão do banco, a base de comparação passa a
+  ser a versão do banco, e salvar só o relógio de ociosidade não
+  conta mais como mudança. Isso evita o conflito voltar ao atualizar
+  a página sem ninguém ter mexido em nada.
+- A migração não troca mais a data interna `xb.since` a cada
+  aplicação.
+- Atualizar a página em Configurações fica em Configurações, em vez
+  de voltar para a tela inicial.
+
 - Proteção entre abas: aba desatualizada não salva mais por cima de
   outra aba do mesmo navegador (`fresh()` em `js/core.js`, listener
   `storage`); era um caminho que apagava o Ocupado/Fora.

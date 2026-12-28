@@ -321,6 +321,121 @@ test("relógio do aparelho (idl.last) não conta como mudança", () => {
 });
 
 
+test("base igual ao banco e só idl.last mudando: sem conflito", () => {
+  // Depois de usar a versão do banco, baseHash = hash do banco. Se o
+  // aparelho só salvou o relógio de ociosidade, o hash canônico é o
+  // mesmo e a decisão é "nada a fazer", nunca conflito de novo no F5.
+  const remote = { subjects: [], idl: { on: true, last: 1000, aw: null } };
+  const local = { subjects: [], idl: { on: true, last: 9999, aw: { s: 5000 } } };
+  const rh = D.canonicalHash(remote);
+  assert.strictEqual(
+    D.decideSync({ localHash: D.canonicalHash(local), remoteHash: rh, baseHash: rh }).action,
+    "none"
+  );
+  // E se o local ganhou campos internos da migração, mas o banco não
+  // mudou desde a base, é push (aparelho mais novo), não conflito.
+  assert.strictEqual(
+    D.decideSync({ localHash: "local-com-defaults", remoteHash: rh, baseHash: rh }).action,
+    "push"
+  );
+});
+
+test("migrate repetido não troca xb.since nem apaga campos de xb", () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const code = fs.readFileSync(__dirname + "/../js/contratos-feed.js", "utf8");
+  const sandbox = {
+    console,
+    window: {},
+    document: { addEventListener() {} },
+    S: { subjects: [{ topics: [] }], xb: { extra: 1 } },
+    chCfg() {},
+    cfCfg() {},
+    lzCfg() { return {}; },
+    monday: (d) => d,
+    now: () => new Date(),
+    fmt: (d) => d.toISOString().slice(0, 10),
+    addD: (d) => d,
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+  vm.runInContext("migrate()", sandbox);
+  const since = sandbox.S.xb.since;
+  assert.ok(since > 0);
+  assert.strictEqual(sandbox.S.xb.extra, 1);
+  vm.runInContext("migrate()", sandbox);
+  assert.strictEqual(sandbox.S.xb.since, since);
+  assert.strictEqual(sandbox.S.xb.extra, 1);
+  // xb já com since: intocado.
+  sandbox.S.xb = { since: 12345 };
+  vm.runInContext("migrate()", sandbox);
+  assert.strictEqual(sandbox.S.xb.since, 12345);
+});
+
+test("askConfirm com altLabel resolve 'alt' e sem altLabel continua boolean", async () => {
+  const fs = require("node:fs");
+  const vm = require("node:vm");
+  const code = fs.readFileSync(__dirname + "/../js/nuvem.js", "utf8");
+  let dialog = null;
+  const sandbox = {
+    console,
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: {
+      getElementById: () => null,
+      createElement() {
+        const listeners = {};
+        dialog = {
+          className: "",
+          style: {},
+          innerHTML: "",
+          listeners,
+          addEventListener(ev, fn) { listeners[ev] = fn; },
+          querySelector() { return { focus() {} }; },
+          showModal() {},
+          close() { listeners.close && listeners.close(); },
+          remove() {},
+        };
+        return dialog;
+      },
+      body: { appendChild() {} },
+    },
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox);
+  const click = (ce) =>
+    dialog.listeners.click({
+      target: { closest: () => ({ dataset: { ce } }) },
+    });
+  const p1 = sandbox.askConfirm({
+    title: "Conflito",
+    okLabel: "Usar a versão do banco",
+    altLabel: "Manter este aparelho",
+    cancelLabel: "Decidir depois",
+  });
+  assert.match(dialog.innerHTML, /data-ce="alt"/);
+  click("alt");
+  assert.strictEqual(await p1, "alt");
+  const p2 = sandbox.askConfirm({ title: "Confirmar?", okLabel: "Sim" });
+  assert.doesNotMatch(dialog.innerHTML, /data-ce="alt"/);
+  click("yes");
+  assert.strictEqual(await p2, true);
+  const p3 = sandbox.askConfirm({ title: "Confirmar?" });
+  click("no");
+  assert.strictEqual(await p3, false);
+});
+
+test("config está na lista inicial de páginas (F5 em #config)", () => {
+  const fs = require("node:fs");
+  const src = fs.readFileSync(__dirname + "/../js/semana-historico.js", "utf8");
+  const m = src.match(/const PAGES = \[([\s\S]*?)\];/);
+  assert.ok(m, "lista PAGES encontrada");
+  const semComentarios = m[1].replace(/\/\/[^\n]*/g, "");
+  const pages = semComentarios.match(/"([^"]+)"/g).map((s) => s.replace(/"/g, ""));
+  assert.ok(pages.includes("config"));
+  assert.strictEqual(pages.filter((p) => p === "config").length, 1);
+});
+
 test("diferença só de cobrança automática, ignorando stk.bal", () => {
   const local = {
     subjects: [],

@@ -36,7 +36,10 @@
 
 
   /* ---------- confirmação dentro da página (substitui o confirm() nativo) ----------
-     Retorna uma Promise<boolean>. Não é fechada sozinha por navegadores automatizados. */
+     Retorna uma Promise<boolean>. Se o chamador passar altLabel, aparece
+     um terceiro botão e a escolha dele resolve "alt"; quem não passa
+     altLabel continua recebendo só true/false, como antes.
+     Não é fechada sozinha por navegadores automatizados. */
   const esc = (t) =>
     String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   function askConfirm(o) {
@@ -53,6 +56,7 @@
 ${lines ? `<ul style="margin:8px 0;padding-left:20px;line-height:1.5">${lines}</ul>` : ""}
 <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px">
 <button class="btn" data-ce="no">${esc(o.cancelLabel || "Cancelar")}</button>
+${o.altLabel ? `<button class="btn" data-ce="alt">${esc(o.altLabel)}</button>` : ""}
 <button class="btn main" data-ce="yes">${esc(o.okLabel || "Confirmar")}</button>
 </div></div>`;
       d.style.maxWidth = "460px";
@@ -60,7 +64,7 @@ ${lines ? `<ul style="margin:8px 0;padding-left:20px;line-height:1.5">${lines}</
       d.addEventListener("click", (e) => {
         const b = e.target.closest("[data-ce]");
         if (!b) return;
-        res = b.dataset.ce === "yes";
+        res = b.dataset.ce === "alt" ? "alt" : b.dataset.ce === "yes";
         d.close();
       });
       d.addEventListener("close", () => {

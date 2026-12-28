@@ -432,7 +432,11 @@ document.addEventListener("change", (e) => {
 function migrate() {
   chCfg();
   cfCfg();
-  if (!S.xb || !S.xb.since) S.xb = { since: Date.now() };
+  // Idempotente: cria xb/since uma única vez e nunca troca um since já
+  // existente (nem apaga outros campos de xb). Trocar o timestamp a cada
+  // aplicação fazia o estado parecer "mudado" para a sincronização.
+  if (!S.xb || typeof S.xb !== "object") S.xb = { since: Date.now() };
+  else if (!S.xb.since) S.xb.since = Date.now();
   S.lz = lzCfg();
   S.mg = Array.isArray(S.mg) ? S.mg : [];
   S.rev = Array.isArray(S.rev) ? S.rev : [];

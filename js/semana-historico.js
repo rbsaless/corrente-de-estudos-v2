@@ -1401,6 +1401,11 @@ const PAGES = [
   "loja",
   "lumiia",
   "ligas",
+  // "config" precisa estar aqui desde o início: a rota inicial roda
+  // antes de configuracoes.js carregar, e sem isto o F5 em #config
+  // caía na tela inicial. configuracoes.js só adiciona se faltar,
+  // então não duplica.
+  "config",
 ];
 /* ALTERADO v20 */ let curPage = "",
   fromHome = false;

@@ -20,7 +20,12 @@
   var syncTimer = null;
   var syncing = false;
   var syncQueued = false;
+  var syncQueuedExplicit = false;
   var pendingConflict = null;
+  var lastKnownHash = null;
+  var conflictPopupOpen = false;
+  var conflictPopupDismissed = false;
+  var resolvingConflict = false;
   var statusText = "Modo local. Seus dados ficam neste aparelho.";
   var sessionInfo = null;
   var sendingMagicLink = false;
@@ -309,7 +314,9 @@
     });
     notify("Backup importado ✓ O estado anterior ficou guardado para restauração.");
     if (CLOUD && CLOUD.isConfigured()) {
-      syncNow({ explicit: true }).catch(function (e) {
+      // Sem explicit: importar não é o botão "Sincronizar agora", então
+      // nenhum modal de conflito abre daqui; o painel mostra o conflito.
+      syncNow({}).catch(function (e) {
         notify("Importado neste aparelho. Banco online: " + e.message);
       });
     }
@@ -433,6 +440,20 @@
   }
   function markDirty() {
     if (applyingRemote) return;
+    // Só é mudança de verdade se o hash canônico mudou. Save só do
+    // relógio de ociosidade (idl.last) ou do Ocupado/Fora (idl.aw, que
+    // vive na presença separada) não marca dirty nem agenda sync —
+    // era isso que desarmava a resolução automática e fazia o
+    // conflito voltar depois de usar a versão do banco.
+    var h = localHash();
+    if (lastKnownHash === null && CLOUD) {
+      // Primeiro save da sessão: compara com a base conhecida da
+      // última sincronização, para não perder mudança real feita
+      // antes de qualquer sync desta abertura.
+      lastKnownHash = CLOUD.getMeta().baseHash || null;
+    }
+    if (h === lastKnownHash) return;
+    lastKnownHash = h;
     if (CLOUD) CLOUD.setMeta({ dirty: true, localUpdatedAt: new Date().toISOString() });
     scheduleSync();
   }
@@ -449,15 +470,89 @@
   function isRevisionConflict(e) {
     return !!(e && (e.revisionConflict || e.code === "revision-conflict"));
   }
+  /* Janela de escolha do conflito, com as duas opções. Só aparece a
+     partir do botão "Sincronizar agora" ou do pop-up da tela inicial;
+     sincronização automática nunca abre isto por conta própria fora
+     dessas duas situações, e fechar não resolve nada nem reabre
+     sozinho na mesma sessão. */
+  async function askConflictChoice(conflict) {
+    if (typeof askConfirm !== "function") return null;
+    var choice = await askConfirm({
+      title: "Conflito de sincronização",
+      text:
+        "Este aparelho e o banco têm versões diferentes. " +
+        "Nada foi sobrescrito. Qual versão você quer manter?",
+      lines: [
+        "Versão do banco: " +
+          fmtDate(conflict.remote && conflict.remote.updated_at) +
+          " (revisão " +
+          ((conflict.remote && conflict.remote.revision) || "?") +
+          ")",
+        "Diferenças: " +
+          ((conflict.diffKeys || []).join(", ") || "nenhuma visível"),
+        "Antes de trocar, o estado atual deste aparelho fica guardado como backup anterior.",
+      ],
+      okLabel: "Usar a versão do banco",
+      altLabel: "Manter este aparelho",
+      cancelLabel: "Decidir depois",
+    });
+    if (choice === true) return "remote";
+    if (choice === "alt") return "local";
+    return null;
+  }
+  function onHomeScreen() {
+    var home = document.getElementById("home");
+    return !!home && !home.hidden;
+  }
+  function maybeShowConflictPopup() {
+    if (
+      !pendingConflict ||
+      conflictPopupOpen ||
+      conflictPopupDismissed ||
+      !onHomeScreen()
+    )
+      return;
+    var conflict = pendingConflict;
+    conflictPopupOpen = true;
+    askConflictChoice(conflict)
+      .then(async function (which) {
+        conflictPopupOpen = false;
+        if (!which) {
+          // Decidir depois: não resolve e não reabre nesta sessão
+          // enquanto este conflito continuar pendente.
+          conflictPopupDismissed = true;
+          return;
+        }
+        // Se o conflito mudou enquanto a janela estava aberta, não
+        // aplicar a escolha sobre um conflito diferente do mostrado.
+        if (
+          !pendingConflict ||
+          pendingConflict.remoteHash !== conflict.remoteHash ||
+          (pendingConflict.remote &&
+            pendingConflict.remote.revision) !==
+            (conflict.remote && conflict.remote.revision)
+        )
+          return;
+        await resolveConflict(which);
+      })
+      .catch(function (e) {
+        conflictPopupOpen = false;
+        notify(e && e.message ? e.message : "Algo falhou. Nada foi sobrescrito.");
+      });
+  }
   async function syncNow(options) {
     options = options || {};
     if (!CLOUD || !CLOUD.isConfigured()) {
       setStatus("Modo local. Banco online ainda não configurado.");
       return { action: "local" };
     }
-    if (syncing) {
-      // Não perder o pedido: roda de novo ao terminar a rodada atual.
+    if (syncing || resolvingConflict) {
+      // Não perder o pedido: roda de novo ao terminar a rodada atual
+      // ou a resolução de conflito em andamento. Só a rodada
+      // enfileirada por um clique explícito em "Sincronizar agora"
+      // pode abrir o modal de conflito.
       syncQueued = true;
+      if (options.explicit) syncQueuedExplicit = true;
       return { action: "busy", queued: true };
     }
     if (!navigator.onLine) {
@@ -525,21 +620,31 @@
             dirty: false,
             lastSyncAt: new Date().toISOString(),
           });
+          lastKnownHash = lh;
           pendingConflict = null;
+          conflictPopupDismissed = false;
           setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
         } else if (decision.action === "pull") {
           // Mudou neste aparelho durante a busca (ex.: ligou
           // Ocupado/Fora): não aplicar o banco por cima; reler e decidir.
           if (lh !== hashAtStart || localHash() !== lh) continue;
           await applyState(remoteState, { reason: "antes-de-baixar-do-banco" });
+          // A base comum é a versão do banco (rh), não o hash depois de
+          // applyState/migrate/render criarem campos internos. Usar o
+          // hash pós-aplicação fazia base e banco nascerem diferentes e
+          // o conflito voltava no F5 sem ninguém mexer em nada.
           CLOUD.setMeta({
-            baseHash: localHash(),
+            baseHash: rh,
             remoteHash: rh,
             revision: remote.revision || 0,
             dirty: false,
             lastSyncAt: new Date().toISOString(),
           });
+          // Para o markDirty, o conhecido é o estado já aplicado aqui:
+          // save só de relógio depois disto não vira "mudança".
+          lastKnownHash = localHash();
           pendingConflict = null;
+          conflictPopupDismissed = false;
           setStatus("Dados do banco aplicados neste aparelho ✓");
         } else if (decision.action === "push") {
           // Snapshot e hash capturados juntos: é exatamente isto que vai
@@ -568,11 +673,12 @@
             dirty: changedDuringPush,
             lastSyncAt: new Date().toISOString(),
           });
+          lastKnownHash = snapHash;
           pendingConflict = null;
+          conflictPopupDismissed = false;
           setStatus("Sincronizado ✓ " + fmtDate(new Date().toISOString()));
           if (changedDuringPush) scheduleSync();
         } else {
-          pendingConflict = { remote: remote, remoteState: remoteState, remoteHash: rh, localHash: lh };
           var localCanon = D.canonicalState(S);
           var diffKeys = Object.keys(
             Object.assign({}, localCanon, remoteCanon)
@@ -582,6 +688,13 @@
               D.cmpIdleValue(k, remoteCanon[k])
             );
           });
+          pendingConflict = {
+            remote: remote,
+            remoteState: remoteState,
+            remoteHash: rh,
+            localHash: lh,
+            diffKeys: diffKeys,
+          };
           setStatus(
             "⚠ Conflito: este aparelho e o banco têm versões diferentes. " +
               "Nada foi sobrescrito. Escolha abaixo qual versão manter. " +
@@ -591,19 +704,17 @@
               ((remote && remote.revision) || "?") +
               ")"
           );
-          if (options.explicit && typeof askConfirm === "function") {
-            var keepLocal = await askConfirm({
-              title: "Enviar para o banco?",
-              text:
-                "O banco tem uma versão diferente da deste aparelho. " +
-                "Enviar agora substitui a versão do banco pela daqui.",
-              lines: [
-                "Versão do banco: " + fmtDate(remote && remote.updated_at),
-                "O estado anterior deste aparelho já está guardado como backup.",
-              ],
-              okLabel: "Substituir o banco",
-            });
-            if (keepLocal) return await resolveConflict("local");
+          if (options.explicit) {
+            // Só o botão "Sincronizar agora" abre a janela aqui, e ela
+            // oferece as duas versões, não só enviar.
+            var choice = await askConflictChoice(pendingConflict);
+            if (choice) return await resolveConflict(choice, true);
+            conflictPopupDismissed = true;
+          } else {
+            // Abertura do app ou sync automático com a tela inicial
+            // visível: pop-up uma vez, sem repetir a cada sync e sem
+            // reabrir se a pessoa decidir depois.
+            maybeShowConflictPopup();
           }
         }
         refreshPanel();
@@ -619,33 +730,75 @@
       syncing = false;
       if (syncQueued) {
         syncQueued = false;
-        syncNow(options).catch(function (e) {
+        var queuedExplicit = syncQueuedExplicit;
+        syncQueuedExplicit = false;
+        syncNow({ explicit: queuedExplicit }).catch(function (e) {
           setStatus("Sincronização pendente: " + e.message);
         });
       }
     }
   }
-  async function resolveConflict(which) {
+  async function resolveConflict(which, fromSync) {
+    if (!pendingConflict || resolvingConflict) return;
+    // Clique no painel/pop-up enquanto um sync automático roda:
+    // espera ele terminar para não aplicar/enviar por cima da rodada.
+    // fromSync é a janela do botão "Sincronizar agora", que já está
+    // dentro da rodada e não pode esperar por ela mesma.
+    if (!fromSync) {
+      for (var i = 0; i < 100 && syncing; i++)
+        await new Promise(function (r) { setTimeout(r, 100); });
+      if (!pendingConflict) return;
+    }
+    resolvingConflict = true;
+    try {
+      return await resolveConflictInner(which);
+    } finally {
+      resolvingConflict = false;
+      if (!fromSync && syncQueued) {
+        syncQueued = false;
+        var queuedExplicit = syncQueuedExplicit;
+        syncQueuedExplicit = false;
+        syncNow({ explicit: queuedExplicit }).catch(function (e) {
+          setStatus("Sincronização pendente: " + e.message);
+        });
+      }
+    }
+  }
+  async function resolveConflictInner(which) {
     if (!pendingConflict) return;
     var session = await CLOUD.currentSession();
     if (!session) throw new Error("Entre com seu e-mail para resolver o conflito.");
     if (which === "remote") {
-      // Se este aparelho mudou depois que o conflito apareceu, não
-      // aplicar o banco por cima: sincronizar de novo e redecidir.
-      if (localHash() !== pendingConflict.localHash) {
-        pendingConflict = null;
-        return syncNow({ explicit: true });
-      }
-      await applyState(pendingConflict.remoteState, {
+      // Clicar "Usar a versão do banco" sempre usa o banco. Nunca
+      // redecide, nunca abre janela de enviar e nunca envia o local,
+      // mesmo se a cobrança automática mudou este aparelho depois que
+      // o conflito apareceu. Busca a versão atual do banco para não
+      // aplicar uma foto velha; se a busca falhar, aplica a versão do
+      // conflito. applyState guarda o estado atual como backup
+      // anterior antes de trocar.
+      var conflict = pendingConflict;
+      var remote = conflict.remote;
+      var remoteState = conflict.remoteState;
+      var remoteHash = conflict.remoteHash;
+      try {
+        var freshRemote = await CLOUD.fetchRemote(session);
+        if (freshRemote && freshRemote.state) {
+          remote = freshRemote;
+          remoteState = D.normalizeState(freshRemote.state).state;
+          remoteHash = D.canonicalHash(remoteState);
+        }
+      } catch (e) {}
+      await applyState(remoteState, {
         reason: "antes-de-resolver-conflito-com-banco",
       });
       CLOUD.setMeta({
-        baseHash: localHash(),
-        remoteHash: pendingConflict.remoteHash,
-        revision: pendingConflict.remote.revision || 0,
+        baseHash: remoteHash,
+        remoteHash: remoteHash,
+        revision: (remote && remote.revision) || 0,
         dirty: false,
         lastSyncAt: new Date().toISOString(),
       });
+      lastKnownHash = localHash();
       setStatus("Versão do banco mantida ✓");
     } else {
       var snapshot = D.canonicalState(S);
@@ -663,8 +816,11 @@
           // Banco avançou depois do conflito: reler e mostrar de novo,
           // sem sobrescrever a versão nova.
           pendingConflict = null;
+          conflictPopupDismissed = false;
           setStatus("O banco mudou de novo; conferindo a versão atual…");
-          return syncNow({ explicit: true });
+          // Sem explicit: isto não é o botão "Sincronizar agora", então
+          // nenhum modal abre daqui; o painel/pop-up mostra o conflito.
+          return syncNow({});
         }
         throw e;
       }
@@ -676,10 +832,12 @@
         dirty: changedDuringPush,
         lastSyncAt: new Date().toISOString(),
       });
+      lastKnownHash = snapHash;
       setStatus("Versão deste aparelho enviada ao banco ✓");
       if (changedDuringPush) scheduleSync();
     }
     pendingConflict = null;
+    conflictPopupDismissed = false;
     refreshPanel();
   }
 
@@ -926,6 +1084,11 @@
   });
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden) syncPresence();
+  });
+  // Conflito que surgiu fora da tela inicial: ao voltar para ela, o
+  // pop-up aparece uma vez (respeitando o "decidir depois").
+  window.addEventListener("hashchange", function () {
+    setTimeout(maybeShowConflictPopup, 0);
   });
   setInterval(function () { syncPresence(); }, 15000);
   window.addEventListener("offline", function () {
