@@ -13,6 +13,7 @@
   "use strict";
   var D = window.CE_V2_DATA;
   var CLOUD = window.CE_V2_CLOUD;
+  var BACKUP = window.CE_V2_BACKUP;
   if (!D) return;
 
   var PREV_KEY = "corrente-v2-backup-anterior";
@@ -27,6 +28,7 @@
   var conflictPopupDismissed = false;
   var resolvingConflict = false;
   var watching = false;
+  var restoringBackup = false;
   var statusText = "Modo local. Seus dados ficam neste aparelho.";
   var sessionInfo = null;
   var sendingMagicLink = false;
@@ -380,6 +382,9 @@
     }
   }
   async function syncPresence() {
+    /* Durante a restauração, presença também fica suspensa: aplicar
+       Ocupado/Fora no meio trocaria o estado sob a restauração. */
+    if (restoringBackup) return false;
     if (!CLOUD || !CLOUD.isConfigured() || presenceSyncing) return false;
     if (!navigator.onLine) return false;
     presenceSyncing = true;
@@ -426,6 +431,10 @@
     /* idTick pergunta antes de cobrar: se a presença está velha e dá
        para ler agora, adia a cobrança deste tick e lê primeiro. */
     needsRefresh: function () {
+      /* Restaurando: adia a cobrança de ociosidade deste tick sem ler
+         presença. Restauração não conta como atividade nem ociosidade
+         (o relógio idl.last é zerado ao terminar). */
+      if (restoringBackup) return true;
       if (!CLOUD || !CLOUD.isConfigured() || !navigator.onLine) return false;
       // Sem sessão/sem tabela (presenceOk falso), nunca adiar a cobrança.
       if (!presenceOk && !readPendingPresence()) return false;
@@ -547,8 +556,9 @@
       setStatus("Modo local. Banco online ainda não configurado.");
       return { action: "local" };
     }
-    if (syncing || resolvingConflict) {
-      // Não perder o pedido: roda de novo ao terminar a rodada atual
+    if (syncing || resolvingConflict || restoringBackup) {
+      // Não perder o pedido: roda de novo ao terminar a rodada atual,
+      // a resolução de conflito ou a restauração de cópia em andamento
       // ou a resolução de conflito em andamento. Só a rodada
       // enfileirada por um clique explícito em "Sincronizar agora"
       // pode abrir o modal de conflito.
@@ -718,6 +728,15 @@
             maybeShowConflictPopup();
           }
         }
+        /* Sincronização bem-sucedida: guarda a primeira cópia do dia
+           em silêncio (sem await; falha não quebra o sync). Conflito
+           pendente não gera cópia — canBackup também barra dirty. */
+        if (
+          decision.action === "none" ||
+          decision.action === "pull" ||
+          decision.action === "push"
+        )
+          maybeDailyBackup(session);
         refreshPanel();
         return decision;
       }
@@ -839,7 +858,533 @@
     }
     pendingConflict = null;
     conflictPopupDismissed = false;
+    /* Conflito resolvido = sincronização bem-sucedida: cópia do dia. */
+    maybeDailyBackup(session);
     refreshPanel();
+  }
+
+  /* ---------- backup automático de segurança ----------
+     Depois de sincronização bem-sucedida (none/pull/push/resolução),
+     a primeira cópia do dia é guardada em silêncio (js/v2-backup.js):
+     falha de rede/tabela ausente nunca quebra o sync nem mostra erro.
+     Restaurar é ação explícita: bloqueado com conflito pendente ou
+     alteração local não sincronizada, pré-restauração confirmada no
+     banco antes de trocar qualquer dado, revisão revalidada antes de
+     aplicar e de novo imediatamente antes do CAS, vigia suspensa e
+     botões do painel desabilitados durante o processo. Sucesso só é
+     avisado depois de persistir aqui e o banco aceitar a nova revisão;
+     falha volta ao estado anterior (rollback) sem divergência calada. */
+  var backupClientInstance = null;
+  var backupsBox = null;
+  var backupsHintEl = null;
+  var backupsListEl = null;
+  var backupsBtn = null;
+  var backupsLoading = false;
+  var backupsLoadedFor = null;
+  var backupsFailedFor = null;
+  function backupClient() {
+    if (!BACKUP || !CLOUD) return null;
+    if (!backupClientInstance) {
+      var store = null;
+      try {
+        store = window.localStorage;
+      } catch (e) {}
+      backupClientInstance = BACKUP.create({
+        cloud: CLOUD,
+        data: D,
+        storage: store,
+        getState: function () { return S; },
+        getRevision: function () { return CLOUD.getMeta().revision || 0; },
+        canBackup: function () {
+          return (
+            !pendingConflict &&
+            !restoringBackup &&
+            !CLOUD.getMeta().dirty
+          );
+        },
+        canRestore: function () {
+          if (pendingConflict)
+            return (
+              "Há um conflito de sincronização pendente. Resolva o " +
+              "conflito antes de restaurar uma cópia. Nada foi alterado."
+            );
+          if (CLOUD.getMeta().dirty)
+            return (
+              "Há alteração neste aparelho ainda não sincronizada. " +
+              "Sincronize antes de restaurar uma cópia. Nada foi alterado."
+            );
+          return true;
+        },
+      });
+    }
+    return backupClientInstance;
+  }
+  var dailyBackupPromise = null;
+  function maybeDailyBackup(session) {
+    var client = backupClient();
+    if (!client || !session)
+      return Promise.resolve({ action: "skipped", reason: "sem-sessao" });
+    /* Sem await no sync: backup não pode atrasar nem quebrar a
+       sincronização. Se o app fechar no meio, o próximo sync/abertura
+       tenta de novo (nada fica marcado em caso de falha). A promise
+       fica guardada para a restauração esperar a gravação/limpeza
+       terminar antes de começar (nunca apagar durante restauração). */
+    dailyBackupPromise = client.ensureDaily(session).catch(function () {
+      return { action: "error", reason: "falha-silenciosa" };
+    });
+    return dailyBackupPromise;
+  }
+  function backupKindLabel(kind) {
+    return kind === "pre-restore" ? "pré-restauração" : "diária";
+  }
+  /* Hoje/Ontem/data + hora, no fuso do aparelho, sem jargão. */
+  function fmtBackupWhen(row) {
+    var created = row && row.created_at ? new Date(row.created_at) : null;
+    var dayDate = new Date(String((row && row.day) || "") + "T12:00:00");
+    var base = created && !Number.isNaN(created.getTime()) ? created : dayDate;
+    if (Number.isNaN(base.getTime())) return String((row && row.day) || "");
+    var today = new Date();
+    var yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    function sameDay(a, b) {
+      return (
+        a.getFullYear() === b.getFullYear() &&
+        a.getMonth() === b.getMonth() &&
+        a.getDate() === b.getDate()
+      );
+    }
+    var label = sameDay(base, today)
+      ? "Hoje"
+      : sameDay(base, yesterday)
+        ? "Ontem"
+        : base.toLocaleDateString("pt-BR", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+          });
+    if (created && !Number.isNaN(created.getTime()))
+      label +=
+        " às " +
+        created.toLocaleTimeString("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+    return label;
+  }
+  /* Revisão remota vigente confere com a conhecida? Se outro aparelho
+     gravou depois da última sincronização, interrompe com erro claro
+     em vez de sobrescrever. expectedRevision null = ainda não havia
+     linha no banco; se ela apareceu, também é concorrência. */
+  async function revalidateRevision(session, expectedRevision) {
+    var row = await CLOUD.fetchRevision(session);
+    var remoteRevision = row ? Number(row.revision) || 0 : null;
+    var expected =
+      expectedRevision == null ? null : Number(expectedRevision);
+    if (remoteRevision !== expected) {
+      var err = new Error(
+        "O banco mudou desde a última sincronização (outro aparelho " +
+          "gravou uma versão mais nova). A restauração foi interrompida " +
+          "e nada foi sobrescrito. Sincronize e, se ainda quiser, restaure de novo confirmando novamente."
+      );
+      err.code = "revision-changed";
+      throw err;
+    }
+    return row;
+  }
+  /* Publica o estado já aplicado como nova revisão: relê a revisão
+     vigente imediatamente antes e envia pelo CAS existente
+     (pushRemote filtra pela revisão esperada), para a vigia dos
+     outros aparelhos propagar. Só resolve com o banco aceitando. */
+  async function publishRestored(session, expectedRevision) {
+    await revalidateRevision(session, expectedRevision);
+    var snapshot = D.canonicalState(S);
+    var snapHash = D.hashState(snapshot);
+    var revision = (expectedRevision || 0) + 1;
+    var saved;
+    try {
+      saved = await CLOUD.pushRemote(
+        session,
+        snapshot,
+        revision,
+        expectedRevision
+      );
+    } catch (e) {
+      if (isRevisionConflict(e)) {
+        var err = new Error(
+          "Outro aparelho gravou no banco durante a restauração. " +
+            "Nada foi sobrescrito no banco. Sincronize e, se ainda " +
+            "quiser, restaure de novo confirmando novamente."
+        );
+        err.code = "revision-changed";
+        throw err;
+      }
+      throw new Error(
+        "Não consegui enviar a cópia restaurada ao banco agora" +
+          (e && e.message ? " (" + e.message + ")" : "") +
+          "."
+      );
+    }
+    var changedDuringPublish = localHash() !== snapHash;
+    CLOUD.setMeta({
+      baseHash: snapHash,
+      remoteHash: snapHash,
+      revision: (saved && saved.revision) || revision,
+      dirty: changedDuringPublish,
+      lastSyncAt: new Date().toISOString(),
+    });
+    lastKnownHash = snapHash;
+    if (changedDuringPublish) scheduleSync();
+    return { revision: (saved && saved.revision) || revision };
+  }
+  /* Estado restaurado pode não ter a matéria selecionada nem a rota
+     aberta: limpa a seleção órfã e, se a rota não existir, volta para
+     a tela inicial em vez de deixar uma tela quebrada. */
+  function ensureSafeRouteAfterRestore() {
+    try {
+      if (
+        typeof tmSel !== "undefined" &&
+        tmSel &&
+        !(S.subjects || []).some(function (s) { return s.id === tmSel; })
+      )
+        tmSel = "";
+    } catch (e) {}
+    var known = {
+      "": 1, relatorio: 1, lazer: 1, lost: 1, lumi: 1, feed: 1,
+      loja: 1, lumiia: 1, ligas: 1, config: 1, calendario: 1,
+      tarefas: 1, historico: 1, planejamento: 1, objetivos: 1,
+      metas: 1, desafio: 1, contratos: 1,
+    };
+    var h = "";
+    try {
+      h = decodeURIComponent((window.location.hash || "").slice(1));
+    } catch (e) {}
+    if (h && !known[h]) {
+      try {
+        window.history.replaceState(
+          null,
+          "",
+          window.location.pathname + window.location.search
+        );
+      } catch (e) {}
+      if (typeof route === "function") route();
+      else if (typeof render === "function") render();
+    }
+  }
+  function renderBackupList(rows) {
+    if (!backupsListEl || !backupsHintEl) return;
+    backupsListEl.textContent = "";
+    if (!rows.length) {
+      backupsHintEl.textContent =
+        "Nenhuma cópia ainda. A primeira cópia diária é criada depois " +
+        "da próxima sincronização.";
+      return;
+    }
+    backupsHintEl.textContent =
+      "Última cópia: " +
+      fmtBackupWhen(rows[0]) +
+      " (" +
+      backupKindLabel(rows[0].kind) +
+      "). Restaurar substitui os dados atuais em todos os aparelhos.";
+    rows.forEach(function (row) {
+      var item = el("div", null, "ce-v2-backup-item");
+      var info = el("div", null, "ce-v2-backup-info");
+      info.appendChild(el("strong", fmtBackupWhen(row)));
+      info.appendChild(el("span", backupKindLabel(row.kind), "sub"));
+      var restoreBtn = btn("Restaurar");
+      restoreBtn.dataset.backupRestore = row.id;
+      restoreBtn.disabled = restoringBackup;
+      item.appendChild(info);
+      item.appendChild(restoreBtn);
+      backupsListEl.appendChild(item);
+    });
+  }
+  async function loadBackups(force) {
+    var client = backupClient();
+    if (!backupsBox || !client || !backupsHintEl) return;
+    if (!CLOUD.isConfigured()) {
+      backupsHintEl.textContent =
+        "Banco online não configurado neste aparelho.";
+      return;
+    }
+    if (!sessionInfo) {
+      backupsHintEl.textContent =
+        "Entre no banco online para ver e restaurar as cópias de segurança.";
+      if (backupsListEl) backupsListEl.textContent = "";
+      return;
+    }
+    var userId = sessionInfo.user && sessionInfo.user.id;
+    if (backupsLoading) return;
+    /* Automático uma vez por usuário nesta sessão; se a tabela ainda
+       não existir, não fica tentando a cada refresh do painel — o
+       botão Atualizar cópias força nova tentativa. */
+    if (
+      !force &&
+      userId &&
+      (backupsLoadedFor === userId || backupsFailedFor === userId)
+    )
+      return;
+    backupsLoading = true;
+    if (backupsBtn) backupsBtn.disabled = true;
+    backupsHintEl.textContent = "Carregando cópias de segurança…";
+    try {
+      var session = await CLOUD.currentSession();
+      if (!session) {
+        sessionInfo = null;
+        backupsHintEl.textContent =
+          "Entre no banco online para ver e restaurar as cópias de segurança.";
+        refreshPanel();
+        return;
+      }
+      sessionInfo = session;
+      var rows = await client.listBackups(session);
+      backupsLoadedFor = session.user.id;
+      backupsFailedFor = null;
+      renderBackupList(rows);
+    } catch (e) {
+      backupsFailedFor = userId || null;
+      backupsLoadedFor = null;
+      if (backupsListEl) backupsListEl.textContent = "";
+      backupsHintEl.textContent =
+        "Não consegui listar as cópias agora. Confira a internet e " +
+        "toque em Atualizar cópias.";
+    } finally {
+      backupsLoading = false;
+      if (backupsBtn) backupsBtn.disabled = restoringBackup;
+    }
+  }
+  function setPanelBusy(busy) {
+    if (!panel) return;
+    panel.querySelectorAll("button").forEach(function (b) {
+      b.disabled = busy;
+    });
+    if (!busy) refreshPanel();
+  }
+  /* Progresso bloqueante durante a restauração: modal sem botões,
+     Esc não fecha, cliques atrás não passam. Só sai no finally,
+     depois da confirmação remota (ou do rollback). */
+  var restoreProgressEl = null;
+  function showRestoreProgress(text) {
+    hideRestoreProgress();
+    var d = document.createElement("dialog");
+    d.className = "ce-v2-dialog ce-v2-progress";
+    d.setAttribute("aria-label", "Restauração em andamento");
+    var box = el("div", null, "dl");
+    box.appendChild(el("h2", "Restaurando cópia de segurança…"));
+    box.appendChild(
+      el(
+        "p",
+        text ||
+          "Guardando seus dados atuais, aplicando a cópia e confirmando " +
+            "no banco. Não feche o aplicativo."
+      )
+    );
+    d.appendChild(box);
+    d.addEventListener("cancel", function (e) { e.preventDefault(); });
+    document.body.appendChild(d);
+    restoreProgressEl = d;
+    try {
+      d.showModal();
+    } catch (e) {}
+  }
+  function hideRestoreProgress() {
+    if (!restoreProgressEl) return;
+    try {
+      restoreProgressEl.close();
+    } catch (e) {}
+    restoreProgressEl.remove();
+    restoreProgressEl = null;
+  }
+  /* Restauração não conta como atividade nem ociosidade: ao terminar
+     (sucesso, falha ou rollback), o relógio de ociosidade recomeça
+     de agora. O Ocupado/Fora (presença) não é tocado aqui. */
+  function touchIdleClock() {
+    try {
+      if (S && S.idl && typeof S.idl === "object") {
+        S.idl.last = Date.now();
+        applyingRemote = true;
+        try {
+          save();
+        } finally {
+          applyingRemote = false;
+        }
+      }
+    } catch (e) {}
+  }
+  async function restoreFromBackup(id) {
+    var client = backupClient();
+    if (!client) {
+      notify("Cópias de segurança indisponíveis neste aparelho.");
+      return;
+    }
+    if (restoringBackup) return;
+    if (pendingConflict) {
+      notify(
+        "Há um conflito de sincronização pendente. Resolva o conflito " +
+          "antes de restaurar uma cópia. Nada foi alterado."
+      );
+      return;
+    }
+    if (CLOUD.getMeta().dirty) {
+      notify(
+        "Há alteração neste aparelho ainda não sincronizada. " +
+          "Sincronize antes de restaurar uma cópia. Nada foi alterado."
+      );
+      return;
+    }
+    /* Espera sync/resolução em andamento terminar; durante a
+       restauração a vigia e o sync ficam suspensos (restoringBackup). */
+    for (var i = 0; i < 100 && (syncing || resolvingConflict); i++)
+      await new Promise(function (r) { setTimeout(r, 100); });
+    if (syncing || resolvingConflict) {
+      notify(
+        "A sincronização ainda está rodando. Aguarde terminar e tente " +
+          "restaurar de novo. Nada foi alterado."
+      );
+      return;
+    }
+    if (pendingConflict || CLOUD.getMeta().dirty) {
+      notify(
+        "A sincronização trouxe uma pendência. Resolva/sincronize " +
+          "antes de restaurar uma cópia. Nada foi alterado."
+      );
+      refreshPanel();
+      return;
+    }
+    var session = null;
+    try {
+      session = await CLOUD.currentSession();
+    } catch (e) {}
+    if (!session) {
+      notify("Entre no banco online para restaurar uma cópia.");
+      return;
+    }
+    sessionInfo = session;
+    var backup;
+    try {
+      backup = await client.fetchBackup(session, id);
+    } catch (e) {
+      notify("Não consegui baixar esta cópia agora. Nada foi alterado.");
+      return;
+    }
+    if (!backup) {
+      notify("Esta cópia não foi encontrada. Nada foi alterado.");
+      return;
+    }
+    if (typeof askConfirm !== "function") {
+      notify(
+        "Não consegui abrir a confirmação de restauração. Nada foi alterado."
+      );
+      return;
+    }
+    /* askConfirm foca o Cancelar ao abrir: Enter não restaura por
+       padrão, a pessoa precisa escolher o botão de restaurar. */
+    var ok = await askConfirm({
+      title: "Restaurar cópia de " + fmtBackupWhen(backup) + "?",
+      text:
+        "Esta cópia (" +
+        backupKindLabel(backup.kind) +
+        ") vai substituir os dados atuais em todos os aparelhos.",
+      lines: [
+        "Antes de restaurar, seus dados atuais serão preservados como " +
+          "uma nova cópia pré-restauração.",
+        "Depois de aplicada aqui, a cópia é enviada ao banco como nova " +
+          "revisão e os outros aparelhos passam a usá-la.",
+        "Se o banco tiver mudado no meio, a restauração é interrompida " +
+          "e nada é sobrescrito.",
+      ],
+      okLabel: "Restaurar cópia",
+      cancelLabel: "Cancelar (não alterar nada)",
+    });
+    if (!ok) {
+      notify("Restauração cancelada. Nada foi alterado.");
+      return;
+    }
+    /* Espera um backup automático/limpeza em andamento terminar:
+       nunca gravar nem apagar cópia durante a restauração. */
+    if (dailyBackupPromise) {
+      await Promise.race([
+        dailyBackupPromise,
+        new Promise(function (r) { setTimeout(r, 5000); }),
+      ]);
+    }
+    restoringBackup = true;
+    setPanelBusy(true);
+    showRestoreProgress();
+    setStatus(
+      "Restaurando cópia de segurança de " + fmtBackupWhen(backup) + "…"
+    );
+    try {
+      var result = await client.restore(session, backup, {
+        revalidate: function (expected) {
+          return revalidateRevision(session, expected);
+        },
+        apply: async function (state) {
+          await applyState(state, {
+            reason: "antes-de-restaurar-copia-seguranca",
+          });
+          ensureSafeRouteAfterRestore();
+        },
+        publish: function (expected) {
+          return publishRestored(session, expected);
+        },
+        rollback: async function (previous) {
+          await applyState(previous, {
+            reason: "voltar-apos-restauracao-falha",
+          });
+          ensureSafeRouteAfterRestore();
+          lastKnownHash = localHash();
+          CLOUD.setMeta({
+            baseHash: D.hashState(previous),
+            remoteHash: D.hashState(previous),
+            dirty: false,
+          });
+        },
+      });
+      /* Sucesso só aqui: aplicado e persistido neste aparelho E nova
+         revisão aceita pelo banco. */
+      pendingConflict = null;
+      conflictPopupDismissed = false;
+      notify(
+        "Cópia de segurança restaurada ✓ Nova revisão " +
+          (result.revision || "") +
+          " enviada ao banco; os outros aparelhos vão recebê-la."
+      );
+      backupsLoadedFor = null;
+      backupsFailedFor = null;
+      refreshPanel();
+      loadBackups(true);
+      maybeDailyBackup(session);
+    } catch (e) {
+      if (e && e.code === "restore-diverged") {
+        CLOUD.setMeta({ dirty: true });
+        scheduleSync();
+      } else if (e && e.rolledBack) {
+        /* Reavalia o banco: se ele avançou, o sync baixa a versão nova
+           ou mostra o conflito — nunca divergência silenciosa. */
+        scheduleSync();
+      }
+      notify(
+        e && e.message
+          ? e.message
+          : "A restauração falhou. Nada foi sobrescrito no banco."
+      );
+      refreshPanel();
+    } finally {
+      /* Vigia, presença e cobrança só religam aqui, depois da
+         confirmação remota (ou do rollback). */
+      touchIdleClock();
+      hideRestoreProgress();
+      restoringBackup = false;
+      setPanelBusy(false);
+      if (syncQueued) {
+        syncQueued = false;
+        var queuedExplicit = syncQueuedExplicit;
+        syncQueuedExplicit = false;
+        syncNow({ explicit: queuedExplicit }).catch(function (e) {
+          setStatus("Sincronização pendente: " + e.message);
+        });
+      }
+    }
   }
 
   /* ---------- vigia entre aparelhos ----------
@@ -868,7 +1413,8 @@
   async function watchTick() {
     if (watching || !CLOUD || !CLOUD.isConfigured()) return;
     if (!navigator.onLine || document.hidden) return;
-    if (syncing || resolvingConflict || isEditingField()) return;
+    if (syncing || resolvingConflict || restoringBackup || isEditingField())
+      return;
     if (!CLOUD.getSession()) return;
     watching = true;
     try {
@@ -927,6 +1473,9 @@
     if (loginBox) loginBox.hidden = !configured || !!sessionInfo;
     if (logoutBtn) logoutBtn.hidden = !configured || !sessionInfo;
     if (syncBtn) syncBtn.hidden = !configured;
+    /* Lista de cópias carrega sozinha uma vez por usuário logado;
+       falha (ex.: tabela ainda não criada) não fica repetindo. */
+    if (backupsBox) loadBackups(false);
   }
   function buildPanel() {
     var host = document.getElementById("pg-config");
@@ -1024,6 +1573,35 @@
     conflictBox.appendChild(crow);
     panel.appendChild(conflictBox);
 
+    /* Seção discreta e separada do status de sincronização: backup é
+       cópia de segurança para voltar atrás; sincronização é manter os
+       aparelhos iguais agora. */
+    backupsBox = el("div", null, "ce-v2-backups");
+    backupsBox.appendChild(el("h3", "🗄️ Cópias de segurança"));
+    backupsBox.appendChild(
+      el(
+        "p",
+        "Quando o app abre e sincroniza, a primeira cópia do dia fica " +
+          "guardada automaticamente por 14 dias. É uma proteção feita " +
+          "pelo app ao sincronizar, não uma garantia do servidor: se o " +
+          "app não abrir ou não sincronizar, a cópia do dia não é feita. " +
+          "Cópia é diferente de sincronização: sincronizar mantém os " +
+          "aparelhos iguais; a cópia serve para voltar atrás.",
+        "sub"
+      )
+    );
+    backupsHintEl = el("p", "", "sub ce-v2-backups-hint");
+    backupsHintEl.setAttribute("role", "status");
+    backupsBox.appendChild(backupsHintEl);
+    backupsListEl = el("div", null, "ce-v2-backups-list");
+    backupsBox.appendChild(backupsListEl);
+    var backupsRow = el("div", null, "cg-row");
+    backupsBtn = btn("Atualizar cópias");
+    backupsBtn.dataset.v2 = "backups-refresh";
+    backupsRow.appendChild(backupsBtn);
+    backupsBox.appendChild(backupsRow);
+    panel.appendChild(backupsBox);
+
     var file = document.createElement("input");
     file.type = "file";
     file.accept = ".json,application/json";
@@ -1032,6 +1610,12 @@
     panel.appendChild(file);
 
     panel.addEventListener("click", async function (e) {
+      var restoreBtn = e.target.closest("[data-backup-restore]");
+      if (restoreBtn) {
+        if (!restoreBtn.disabled)
+          restoreFromBackup(restoreBtn.dataset.backupRestore);
+        return;
+      }
       var b = e.target.closest("[data-v2]");
       if (!b) return;
       try {
@@ -1096,9 +1680,12 @@
         } else if (b.dataset.v2 === "logout") {
           await CLOUD.logout();
           sessionInfo = null;
+          backupsLoadedFor = null;
+          backupsFailedFor = null;
           setStatus("Você saiu do banco online. O app continua local.");
           refreshPanel();
-        } else if (b.dataset.v2 === "sync") await syncNow({ explicit: true });
+        } else if (b.dataset.v2 === "backups-refresh") await loadBackups(true);
+        else if (b.dataset.v2 === "sync") await syncNow({ explicit: true });
         else if (b.dataset.v2 === "keep-local") await resolveConflict("local");
         else if (b.dataset.v2 === "keep-remote") await resolveConflict("remote");
       } catch (err) {
@@ -1186,6 +1773,13 @@
     syncNow: syncNow,
     resolveConflict: resolveConflict,
     applyState: applyState,
+    ensureDailyBackup: function () {
+      return sessionInfo
+        ? maybeDailyBackup(sessionInfo)
+        : Promise.resolve({ action: "skipped", reason: "sem-sessao" });
+    },
+    listBackups: function () { return loadBackups(true); },
+    restoreBackup: restoreFromBackup,
     status: function () { return statusText; },
   };
 })();

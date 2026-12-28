@@ -100,6 +100,46 @@ video {
   justify-content: flex-end;
 }
 
+/* backups automáticos (seção discreta, separada do status de sync) */
+.ce-v2-backups {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.ce-v2-backups h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.ce-v2-backups-hint {
+  margin: 8px 0;
+}
+.ce-v2-backups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.ce-v2-backup-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.ce-v2-backup-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ce-v2-backup-item .btn {
+  min-height: 44px;
+  flex: 0 0 auto;
+}
+
 @media (max-width: 860px) {
   .wrap {
     padding: 18px 14px calc(72px + env(safe-area-inset-bottom, 0px));

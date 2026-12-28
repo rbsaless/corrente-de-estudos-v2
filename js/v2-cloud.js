@@ -452,6 +452,101 @@
     });
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
+  /* Cópias de segurança automáticas e IMUTÁVEIS (app_backups,
+     compartilhada com o Velora; aqui sempre app='corrente', sem policy
+     de UPDATE no banco). Só insert e delete de retenção — nada de
+     upsert: daily é único por dia (índice parcial) e cada
+     pré-restauração é uma linha nova. Mesmo padrão da presença:
+     REST puro, erro lançado para quem chama degradar em silêncio se a
+     tabela ainda não existir — backup nunca pode quebrar a
+     sincronização principal. Quem decide quando gravar/limpar/
+     restaurar é js/v2-backup.js. */
+  function backupsUrl(query) {
+    var c = config();
+    return c.url + "/rest/v1/app_backups" + (query || "");
+  }
+  function ownBackupsFilter(session) {
+    return (
+      "user_id=eq." +
+      encodeURIComponent(session.user.id) +
+      "&app=eq.corrente"
+    );
+  }
+  /* Existe cópia deste dia/tipo? Consulta enxuta, sem baixar o estado. */
+  async function fetchBackupForDay(session, day, kind) {
+    var rows = await request(
+      backupsUrl(
+        "?select=id,day,kind,revision,hash,created_at&" +
+          ownBackupsFilter(session) +
+          "&day=eq." +
+          encodeURIComponent(day) +
+          "&kind=eq." +
+          encodeURIComponent(kind) +
+          "&limit=1"
+      ),
+      { headers: headers(session) }
+    );
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  }
+  /* Lista para a tela de restaurar: só metadados, da mais nova para a
+     mais antiga. O estado inteiro só é baixado ao restaurar. */
+  async function fetchBackups(session) {
+    var rows = await request(
+      backupsUrl(
+        "?select=id,day,kind,revision,hash,created_at&" +
+          ownBackupsFilter(session) +
+          "&order=created_at.desc&limit=200"
+      ),
+      { headers: headers(session) }
+    );
+    return Array.isArray(rows) ? rows : [];
+  }
+  async function fetchBackupById(session, id) {
+    var rows = await request(
+      backupsUrl(
+        "?select=id,day,kind,revision,hash,created_at,state&" +
+          ownBackupsFilter(session) +
+          "&id=eq." +
+          encodeURIComponent(id) +
+          "&limit=1"
+      ),
+      { headers: headers(session) }
+    );
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  }
+  /* Insert puro, sempre: daily colidindo com a de outro aparelho bate
+     no índice parcial único (user_id,app,day) e volta 409 para quem
+     chama tratar como sucesso idempotente; pré-restauração sempre
+     entra como linha nova, sem sobrescrever nenhuma anterior. */
+  async function insertBackup(session, row) {
+    var rows = await request(backupsUrl(""), {
+      method: "POST",
+      headers: headers(session, { Prefer: "return=representation" }),
+      body: JSON.stringify(row),
+    });
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  }
+  /* Retenção: apaga exatamente os ids que js/v2-backup.js escolheu
+     (daily e pré-restauração com mais de 14 dias, nunca a única cópia),
+     sempre filtrando usuário + app='corrente' além da RLS. */
+  async function deleteBackupsByIds(session, ids) {
+    var list = (Array.isArray(ids) ? ids : []).filter(Boolean);
+    if (!list.length) return true;
+    await request(
+      backupsUrl(
+        "?" +
+          ownBackupsFilter(session) +
+          "&id=in.(" +
+          list.map(function (id) { return encodeURIComponent(id); }).join(",") +
+          ")"
+      ),
+      {
+        method: "DELETE",
+        headers: headers(session, { Prefer: "return=minimal" }),
+      }
+    );
+    return true;
+  }
   return {
     config: config,
     isConfigured: isConfigured,
@@ -475,6 +570,11 @@
     pushRemote: pushRemote,
     fetchPresence: fetchPresence,
     pushPresence: pushPresence,
+    fetchBackupForDay: fetchBackupForDay,
+    fetchBackups: fetchBackups,
+    fetchBackupById: fetchBackupById,
+    insertBackup: insertBackup,
+    deleteBackupsByIds: deleteBackupsByIds,
     getMeta: getMeta,
     setMeta: setMeta,
     SESSION_KEY: SESSION_KEY,
