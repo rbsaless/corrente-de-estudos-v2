@@ -26,6 +26,7 @@
   var conflictPopupOpen = false;
   var conflictPopupDismissed = false;
   var resolvingConflict = false;
+  var watching = false;
   var statusText = "Modo local. Seus dados ficam neste aparelho.";
   var sessionInfo = null;
   var sendingMagicLink = false;
@@ -841,6 +842,64 @@
     refreshPanel();
   }
 
+  /* ---------- vigia entre aparelhos ----------
+     A cada ~12s, com a aba visível, confere só a revisão do banco
+     (consulta enxuta, sem baixar o estado). Se outro aparelho gravou
+     uma revisão mais nova que a conhecida aqui, dispara a
+     sincronização normal, que decide baixar ou mostrar conflito com
+     as regras de sempre — a vigia nunca força baixar por cima de
+     edição local nem abre janela de enviar. A própria escrita deste
+     aparelho atualiza a revisão conhecida no meta (pull/push/
+     resolução), então ela não dispara com o que ela mesma gravou.
+     Diferença só de cobrança automática do outro aparelho cai no
+     pull seguro existente, sem pop-up. Falha de rede/sessão degrada
+     em silêncio e tenta no próximo ciclo. */
+  function isEditingField() {
+    var a = document.activeElement;
+    if (!a) return false;
+    var tag = (a.tagName || "").toLowerCase();
+    return (
+      tag === "input" ||
+      tag === "textarea" ||
+      tag === "select" ||
+      a.isContentEditable === true
+    );
+  }
+  async function watchTick() {
+    if (watching || !CLOUD || !CLOUD.isConfigured()) return;
+    if (!navigator.onLine || document.hidden) return;
+    if (syncing || resolvingConflict || isEditingField()) return;
+    if (!CLOUD.getSession()) return;
+    watching = true;
+    try {
+      var session = await CLOUD.currentSession();
+      if (!session) return;
+      var row = await CLOUD.fetchRevision(session);
+      if (!row) return;
+      var meta = CLOUD.getMeta();
+      var should = D.watcherShouldSync({
+        hasSession: true,
+        online: navigator.onLine,
+        visible: !document.hidden,
+        syncing: syncing,
+        resolving: resolvingConflict,
+        editing: isEditingField(),
+        knownRevision: meta.revision || 0,
+        remoteRevision: row.revision || 0,
+        pendingRevision:
+          pendingConflict && pendingConflict.remote
+            ? pendingConflict.remote.revision || 0
+            : 0,
+      });
+      if (should) await syncNow({});
+    } catch (e) {
+      // Silêncio: sem internet, sessão vencida ou banco fora do ar
+      // não podem quebrar o app nem assustar com erro a cada ciclo.
+    } finally {
+      watching = false;
+    }
+  }
+
   /* ---------- painel em Configurações ---------- */
   var panel = null;
   var statusEl = null;
@@ -1083,7 +1142,12 @@
     scheduleSync();
   });
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden) syncPresence();
+    if (!document.hidden) {
+      syncPresence();
+      // Voltou para a aba: confere já se outro aparelho mudou algo,
+      // sem esperar o próximo ciclo da vigia.
+      watchTick();
+    }
   });
   // Conflito que surgiu fora da tela inicial: ao voltar para ela, o
   // pop-up aparece uma vez (respeitando o "decidir depois").
@@ -1091,6 +1155,7 @@
     setTimeout(maybeShowConflictPopup, 0);
   });
   setInterval(function () { syncPresence(); }, 15000);
+  setInterval(function () { watchTick(); }, 12000);
   window.addEventListener("offline", function () {
     setStatus("Sem internet. Você pode continuar usando; sincroniza depois.");
   });

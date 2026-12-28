@@ -580,6 +580,63 @@ test("pushRemote usa CAS por revision e recusa escrita atrasada", async () => {
   }
 });
 
+test("vigia entre aparelhos: só dispara com revisão nova e condições boas", () => {
+  const base = {
+    hasSession: true, online: true, visible: true,
+    syncing: false, resolving: false, editing: false,
+    knownRevision: 10, remoteRevision: 11, pendingRevision: 0,
+  };
+  // Outro aparelho gravou: dispara a sincronização normal.
+  assert.strictEqual(D.watcherShouldSync(base), true);
+  // Revisão igual ou menor: nada novo, não dispara (inclusive a
+  // própria escrita, que já atualizou a revisão conhecida).
+  assert.strictEqual(D.watcherShouldSync({ ...base, remoteRevision: 10 }), false);
+  assert.strictEqual(D.watcherShouldSync({ ...base, remoteRevision: 9 }), false);
+  // Sem sessão, offline ou aba oculta: não vigia.
+  assert.strictEqual(D.watcherShouldSync({ ...base, hasSession: false }), false);
+  assert.strictEqual(D.watcherShouldSync({ ...base, online: false }), false);
+  assert.strictEqual(D.watcherShouldSync({ ...base, visible: false }), false);
+  // Rodada em andamento, resolvendo conflito ou digitando: espera.
+  assert.strictEqual(D.watcherShouldSync({ ...base, syncing: true }), false);
+  assert.strictEqual(D.watcherShouldSync({ ...base, resolving: true }), false);
+  assert.strictEqual(D.watcherShouldSync({ ...base, editing: true }), false);
+  // Conflito pendente na mesma revisão não redispara a cada ciclo;
+  // banco avançou além dele: sincroniza para mostrar o conflito atual.
+  assert.strictEqual(D.watcherShouldSync({ ...base, pendingRevision: 11 }), false);
+  assert.strictEqual(D.watcherShouldSync({ ...base, remoteRevision: 12, pendingRevision: 11 }), true);
+});
+
+test("vigia consulta só a revisão, sem baixar o estado inteiro", async () => {
+  const calls = [];
+  const realFetch = global.fetch;
+  try {
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      return {
+        ok: true, status: 200,
+        text: async () => JSON.stringify([
+          { revision: 42, updated_at: "2026-12-28T12:00:00.000Z" },
+        ]),
+      };
+    };
+    const row = await CLOUD.fetchRevision(
+      { access_token: "token", user: { id: "user-1" } });
+    assert.strictEqual(row.revision, 42);
+    assert.match(calls[0].url, /select=revision,updated_at/);
+    assert.doesNotMatch(calls[0].url, /select=[^&]*\bstate\b/);
+    // Falha de rede/banco: erro lançado para a vigia degradar em silêncio.
+    global.fetch = async () => ({
+      ok: false, status: 500,
+      text: async () => JSON.stringify({ message: "boom" }),
+    });
+    await assert.rejects(
+      () => CLOUD.fetchRevision({ access_token: "t", user: { id: "u" } }),
+      /boom/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
 Promise.all(pending)
   .then(() => {
     console.log("\n" + passed + " testes passaram.");

@@ -31,6 +31,19 @@ funcionalidades.
   do Rômulo. O botão principal "Estou ocupado/fora" / "Voltei
   (encerrar)" continua, assim como o encerramento retroativo da rotina.
 
+### Adicionado (vigia entre aparelhos, ainda não publicado)
+
+- Vigia de mudanças entre aparelhos: com o aplicativo aberto e a aba
+  visível, ele confere a cada ~12 segundos se outro aparelho gravou
+  algo novo no banco (consulta leve, sem baixar tudo). Se gravou, a
+  sincronização normal baixa sozinha em poucos segundos, sem precisar
+  atualizar a página — mexeu no tablet, o computador acompanha. A
+  vigia nunca baixa por cima de edição deste aparelho: se houver
+  mudança dos dois lados, aparece o conflito de sempre para escolher.
+  Enquanto você digita num campo, ela espera, para a tela não
+  recarregar no meio da digitação. Sem login, sem internet ou com a
+  aba escondida, ela fica quieta.
+
 ### Corrigido (sincronização, ainda não publicado)
 
 - Conflito de sincronização: clicar "Usar a versão do banco" agora

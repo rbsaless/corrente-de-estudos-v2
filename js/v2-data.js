@@ -416,6 +416,26 @@
     );
   }
 
+  /* Decisão pura da vigia entre aparelhos: vale disparar a
+     sincronização normal agora? Só quando o banco avançou além da
+     revisão conhecida (mudança de outro aparelho), com sessão, online,
+     aba visível, ninguém digitando num campo (o pull redesenha a tela
+     e apagaria texto ainda não salvo) e nenhuma rodada em andamento.
+     Conflito já pendente na mesma revisão não redispara; se o banco
+     avançou além dele, sincroniza para mostrar o conflito atual.
+     Quem decide baixar/conflitar continua sendo o syncNow. */
+  function watcherShouldSync(input) {
+    input = input || {};
+    if (!input.hasSession || !input.online || !input.visible) return false;
+    if (input.syncing || input.resolving || input.editing) return false;
+    var remote = Number(input.remoteRevision) || 0;
+    var known = Number(input.knownRevision) || 0;
+    if (remote <= known) return false;
+    var pending = Number(input.pendingRevision) || 0;
+    if (pending && remote <= pending) return false;
+    return true;
+  }
+
   function makeExport(state, images) {
     var normalized = normalizeState(state).state;
     delete normalized._imgs;
@@ -439,6 +459,7 @@
     decideSync: decideSync,
     cmpIdleValue: cmpIdleValue,
     isIdleOnlyDiff: isIdleOnlyDiff,
+    watcherShouldSync: watcherShouldSync,
     makeExport: makeExport,
     validImageDataUrl: validImageDataUrl,
   };

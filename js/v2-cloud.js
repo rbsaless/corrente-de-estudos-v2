@@ -352,6 +352,16 @@
     );
     return Array.isArray(rows) && rows.length ? rows[0] : null;
   }
+  /* Consulta enxuta da vigia entre aparelhos: só revision/updated_at,
+     sem baixar o estado inteiro. Erro é lançado para quem chama
+     degradar em silêncio e tentar no próximo ciclo. */
+  async function fetchRevision(session) {
+    var rows = await request(
+      restUrl("?select=revision,updated_at&limit=1"),
+      { headers: headers(session) }
+    );
+    return Array.isArray(rows) && rows.length ? rows[0] : null;
+  }
   function revisionConflictError() {
     var err = new Error(
       "O banco mudou durante a gravação; nada foi sobrescrito."
@@ -461,6 +471,7 @@
     loginGitHub: loginGitHub,
     logout: logout,
     fetchRemote: fetchRemote,
+    fetchRevision: fetchRevision,
     pushRemote: pushRemote,
     fetchPresence: fetchPresence,
     pushPresence: pushPresence,
