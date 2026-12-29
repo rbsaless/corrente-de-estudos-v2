@@ -19,6 +19,7 @@
     miniM = null,
     miniFor = "",
     lastView = "",
+    pick = null, /* tarefa escolhida p/ mover tocando (tablet) */
     early = 420; /* minuto inicial do scroll semanal */
   side = side === null ? window.innerWidth >= 900 : side === "1";
   tasks = tasks === null ? window.innerWidth >= 1100 : tasks === "1";
@@ -360,6 +361,42 @@
  <div class='gc-wr gc-wb'><div class='gc-ax' style='height:${(span / 60) * HH}px'>${axis}</div>${cols}</div></div>`;
   }
 
+  /* ---------- visão do dia em blocos (embaixo do calendário) ----------
+     Ordem: Sem horário · Manhã · Tarde · Noite · Madrugada.
+     Arrastar (semana-historico.js) e tocar-para-mover caem aqui. */
+  function dayBlocks(t) {
+    const B = window.CE_BLOCOS;
+    if (!B) return "";
+    const L = allTasksV()
+      .filter((o) => o.x.date === calSel && !(o.x.sub && o.x.done))
+      .sort(
+        (a, b) =>
+          (a.x.time || "99").localeCompare(b.x.time || "99") ||
+          String(a.x.name).localeCompare(String(b.x.name)),
+      );
+    const d = parse(calSel);
+    const title = d.toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    });
+    const cols = B.PARTS.map((part) => {
+      const items = L.filter((o) => B.partOfTask(o.x) === part.id);
+      const chips = items
+        .map(
+          ({ s, x }) =>
+            `<div class='gc-chip gc-bchip${x.done ? " dn" : ""}${pick && pick.sid === s.id && pick.tid === x.id ? " picked" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'><span class='gc-bn'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}${xn(x)}</span><small>${esc(s.name)}</small><button type='button' class='gc-pick' data-a='gcpick' data-sid='${s.id}' data-tid='${x.id}' aria-label='Mover ${esc(x.name)} para outro bloco' title='Mover para outro bloco'>⇄</button></div>`,
+        )
+        .join("");
+      return `<div class='gc-block${pick ? " picking" : ""}' data-part='${part.id}' data-day='${calSel}' aria-label='${part.label}'>
+ <div class='gc-bh'><b>${part.label}</b><span>${part.hint}</span></div>
+ <div class='gc-bl'>${chips || "<p class='gc-be'>Nada aqui</p>"}</div></div>`;
+    }).join("");
+    return `<section class='gc-blocks' aria-label='Dia em blocos'>
+ <div class='gc-bt'><h3>${caps(title)}${calSel === t ? " (hoje)" : ""}</h3><span>${pick ? "Agora toque no bloco de destino." : "Arraste uma tarefa para um bloco, ou toque em ⇄ e depois no bloco."}</span></div>
+ <div class='gc-bgrid'>${cols}</div></section>`;
+  }
+
   /* ---------- montagem ---------- */
   function renderCal() {
     const el = $("#cal");
@@ -390,6 +427,7 @@
   ${tasksPanel(t)}
   <nav class='gc-rail' aria-label='Painéis'><button type='button' class='${tasks ? "on" : ""}' data-a='gctasks' aria-label='Tarefas' aria-pressed='${tasks}' title='Tarefas'>${I.task}</button></nav>
  </div></div>
+ ${dayBlocks(t)}
  <div class='cal gc-day'><div class='wk-day'>${dayTop()}${dayStudy()}</div>${legend}</div>`;
     const sc = el.querySelector("#wkSc"),
       tl = el.querySelector(".gc-tl");
@@ -493,6 +531,21 @@
     if (!pop && !e.target.closest('[data-a="gcmore"]')) closePop();
     const dd = document.querySelector(".gc-menu:not([hidden])");
     if (dd && !e.target.closest(".gc-dd")) dd.hidden = true;
+    if (pick) {
+      const blk = e.target.closest(".gc-block");
+      if (blk && !e.target.closest(".gc-bchip")) {
+        const o = findTask(pick.sid, pick.tid),
+          B = window.CE_BLOCOS;
+        pick = null;
+        if (o && B && B.moveToPart(o.x, blk.dataset.day, blk.dataset.part)) {
+          save();
+          calSel = o.x.date;
+          render();
+          toast(`Movida para ${br(o.x.date)} · ${B.labelOf(o.x.part)}`);
+        } else renderCal();
+        return;
+      }
+    }
     const b = e.target.closest("[data-a]");
     if (!b) return;
     const a = b.dataset.a;
@@ -501,7 +554,13 @@
       closePop();
       return;
     }
-    if (a === "gcside") {
+    if (a === "gcpick") {
+      pick =
+        pick && pick.sid === b.dataset.sid && pick.tid === b.dataset.tid
+          ? null
+          : { sid: b.dataset.sid, tid: b.dataset.tid };
+      renderCal();
+    } else if (a === "gcside") {
       side = !side;
       persist();
       renderCal();
