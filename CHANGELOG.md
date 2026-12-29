@@ -1,5 +1,11 @@
 # Changelog
 
+## Calendário: ordem dos blocos do dia (2026-12-29)
+
+- Ordem de exibição ajustada a pedido do Rômulo, direto na main:
+  Sem horário · Madrugada · Manhã · Tarde · Noite. Só a ordem;
+  faixas de horário, campo `part`, arrastar e classificação iguais.
+
 ## Calendário: visão do dia em blocos (2026-12-29)
 
 - Em Planejar → Calendário, embaixo do calendário aparece o dia

@@ -1,7 +1,7 @@
 /* ===== Dia em blocos (Planejar > Calendário) =====
    Lógica pura da visão do dia dividido em períodos.
-   Ordem de exibição decidida pelo dono: Sem horário · Manhã · Tarde ·
-   Noite · Madrugada (madrugada por último, é o fim do dia dele).
+   Ordem de exibição decidida pelo dono: Sem horário · Madrugada ·
+   Manhã · Tarde · Noite.
    Faixas pelo horário da tarefa: madrugada 0h-5h, manhã 5h-12h,
    tarde 12h-18h, noite 18h-24h.
    O período escolhido ao arrastar fica no campo opcional x.part e
@@ -16,10 +16,10 @@
   "use strict";
   const PARTS = [
     { id: "sem", label: "Sem horário", hint: "sem período" },
+    { id: "madrugada", label: "Madrugada", hint: "0h–5h" },
     { id: "manha", label: "Manhã", hint: "5h–12h" },
     { id: "tarde", label: "Tarde", hint: "12h–18h" },
     { id: "noite", label: "Noite", hint: "18h–24h" },
-    { id: "madrugada", label: "Madrugada", hint: "0h–5h" },
   ];
   const IDS = PARTS.map((p) => p.id);
   const isPart = (v) => IDS.includes(v);

@@ -7,8 +7,8 @@ const B = require("../js/dia-blocos.js");
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log("ok - " + name); };
 
-test("ordem de exibição: sem, manhã, tarde, noite, madrugada", () => {
-  assert.deepStrictEqual(B.IDS, ["sem", "manha", "tarde", "noite", "madrugada"]);
+test("ordem de exibição: sem, madrugada, manhã, tarde, noite", () => {
+  assert.deepStrictEqual(B.IDS, ["sem", "madrugada", "manha", "tarde", "noite"]);
 });
 test("faixas por horário", () => {
   assert.strictEqual(B.partOfTime("00:00"), "madrugada");

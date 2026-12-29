@@ -362,7 +362,7 @@
   }
 
   /* ---------- visão do dia em blocos (embaixo do calendário) ----------
-     Ordem: Sem horário · Manhã · Tarde · Noite · Madrugada.
+     Ordem: Sem horário · Madrugada · Manhã · Tarde · Noite.
      Arrastar (semana-historico.js) e tocar-para-mover caem aqui. */
   function dayBlocks(t) {
     const B = window.CE_BLOCOS;
