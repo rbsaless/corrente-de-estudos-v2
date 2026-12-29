@@ -209,16 +209,28 @@
      60 min planejados, a streak conta (+3 Elos no fechamento normal) e o
      nível cai de verdade para o topo da faixa estudada, com 0 XP dentro
      dele, a partir do dia seguinte. Só vale para dias a partir da
-     ativação (S.stk.dnOn, gravada na primeira execução desta versão);
-     dias passados nunca são recalculados. Idempotente: a queda de cada
+     ativação fixa (CE_QUEDA.DN_SINCE = dia da aprovação da regra);
+     dias anteriores nunca são recalculados. Idempotente: a queda de cada
      dia fica registrada em S.stk.dn[dia] e o ajuste de XP leva a marca
      dn=dia, então fechar de novo (reabrir, outro aparelho) é no-op.
-     Congelamento/Day Off protegem sem contar e sem queda. */
+     Congelamento/Day Off protegem sem contar e sem queda.
+
+     Correção 2026-12-29: a ativação era "primeira abertura desta versão"
+     e o registro (S.stk.dnOn) podia ficar só-local e ser apagado por um
+     pull da sincronização; o dia 28/12 (137 min, mínimo 155) fechou pela
+     regra antiga e a streak zerou. Agora a ativação é fixa, o dia 28 é
+     reparado uma única vez mesmo já fechado, e applyState funde dn/dnOn
+     em vez de descartar (js/v2-ui.js). Se um conflito real aparecer e a
+     versão do banco for escolhida, só o registro do reparo sobrevive à
+     fusão e dnCompleteRepair reaplica ajuste/dificuldade/+3 Elos uma
+     única vez (a trava é o ajuste com marca dn). */
+  const DN_SINCE = window.CE_QUEDA.DN_SINCE;
+  const REPAIR_DAY = window.CE_QUEDA.REPAIR_DAY;
   function dnEnsureOn() {
     const k = stkCfg();
     if (!k.dn || typeof k.dn !== "object") k.dn = {};
-    if (!k.dnOn) {
-      k.dnOn = fmt(now());
+    if (!k.dnOn || k.dnOn > DN_SINCE) {
+      k.dnOn = DN_SINCE;
       save();
     }
     return k;
@@ -240,62 +252,126 @@
       ),
     );
   }
+  /* Aplica a queda de um dia já decidido como count-drop: registro em
+     S.stk.dn, ajuste de XP datado do dia seguinte e dificuldade no nível
+     novo a partir do dia seguinte. No reparo, o registro leva
+     repair:true e o ajuste é gravado mesmo se for 0 (é a trava que
+     impede completar/pagar os +3 Elos duas vezes). */
+  function dnApplyDrop(k, d, cur, dest, tot, repair) {
+    const target = window.CE_QUEDA.xpForLevelStart(dest, XPC),
+      adj = target - xpAt(d),
+      next = fmt(addD(parse(d), 1));
+    k.dn[d] = { from: cur, to: dest, tot: Math.round(tot), min: stkMin(d) };
+    if (repair) k.dn[d].repair = true;
+    if ((adj !== 0 || repair) && !chCfg().adj.some((x) => x.dn === d))
+      chCfg().adj.push({ d: next, v: adj, dn: d });
+    /* Dificuldade acompanha o novo nível a partir do dia seguinte. */
+    const dif = difInit();
+    dif.lv = dif.tg = dest;
+    /* Remove registros futuros (ex.: piso de amanhã gravado antes do
+       fechamento com o nível antigo): vale o nível novo daqui em diante. */
+    dif.h = dif.h.filter((x) => x.from < next);
+    dif.h.push({ from: next, lv: dest });
+    dif.h.sort((a, b) => (a.from < b.from ? -1 : 1));
+    toast(
+      "📉 " +
+        br(d) +
+        ": " +
+        Math.round(tot) +
+        " min mantiveram a streak, mas o nível caiu de " +
+        cur +
+        " para " +
+        dest +
+        " (0 XP no nível).",
+    );
+  }
+  /* Reparo único do dia da aprovação (2026-12-28), mesmo se ele já foi
+     fechado pela regra antiga (k.last >= dia): só se ainda não há
+     registro nem ajuste dele, o dia não foi protegido e o estudo ficou
+     entre 60 min e o mínimo. O fechamento antigo não pagou os +3 Elos
+     (o dia não contou), então o reparo paga — uma única vez, porque a
+     criação de dn[dia] é a trava. Nenhum outro dia é tocado. */
+  function dnRepair(k, off, fz) {
+    const d = REPAIR_DAY;
+    if (fmt(now()) <= d) return false; /* dia ainda não fechou */
+    if (k.dn[d]) return false;
+    if (chCfg().adj.some((x) => x.dn === d)) return false;
+    const tot = stkTot(d),
+      cur = lvInfo(xpAt(d)).n,
+      plan = window.CE_QUEDA.planDay({
+        tot,
+        min: stkMin(d),
+        cur,
+        prot: off.has(d) || fz.has(d),
+        already: false,
+        active: true,
+      });
+    if (plan.action !== "count-drop") return false;
+    dnApplyDrop(k, d, cur, plan.dest, tot, true);
+    /* +3 Elos só aqui se o dia já tinha fechado (o fechamento antigo
+       não pagou). Se ainda vai fechar no laço normal, quem paga é o
+       fechamento base — nunca os dois. */
+    if (k.last && k.last >= d) elosAdd(3);
+    return true;
+  }
+  /* Completa um reparo cujo registro sobreviveu à fusão da sincronização
+     mas cujo ajuste de XP não veio junto (conflito resolvido para a
+     versão do banco): reaplica ajuste, dificuldade e os +3 Elos uma
+     única vez. Se o ajuste já existe, é no-op e nada duplica. */
+  function dnCompleteRepair(k) {
+    if (!window.CE_QUEDA.repairCompletionNeeded(k.dn, chCfg().adj))
+      return false;
+    const d = REPAIR_DAY,
+      rec = k.dn[d];
+    dnApplyDrop(k, d, rec.from, rec.to, rec.tot, true);
+    if (k.last && k.last >= d) elosAdd(3);
+    return true;
+  }
   function dnProcess() {
     const k = dnEnsureOn(),
-      y = fmt(addD(now(), -1));
-    if (!k.last || k.last >= y) return;
-    const off = new Set(chCfg().off),
+      y = fmt(addD(now(), -1)),
+      off = new Set(chCfg().off),
       fz = new Set(k.fz);
-    for (
-      let d = fmt(addD(parse(k.last), 1));
-      d <= y;
-      d = fmt(addD(parse(d), 1))
-    ) {
-      const tot = stkTot(d),
-        cur = lvInfo(xpAt(d)).n,
-        plan = window.CE_QUEDA.planDay({
-          tot,
-          min: stkMin(d),
-          cur,
-          prot: off.has(d) || fz.has(d),
-          already: !!k.dn[d],
-          active: d >= k.dnOn,
-        });
-      if (plan.action !== "count-drop") continue;
-      const dest = plan.dest,
-        target = window.CE_QUEDA.xpForLevelStart(dest, XPC),
-        adj = target - xpAt(d),
-        next = fmt(addD(parse(d), 1));
-      k.dn[d] = { from: cur, to: dest, tot: Math.round(tot), min: stkMin(d) };
-      if (adj !== 0 && !chCfg().adj.some((x) => x.dn === d))
-        chCfg().adj.push({ d: next, v: adj, dn: d });
-      /* Dificuldade acompanha o novo nível a partir do dia seguinte. */
-      const dif = difInit();
-      dif.lv = dif.tg = dest;
-      /* Remove registros futuros (ex.: piso de amanhã gravado antes do
-         fechamento com o nível antigo): vale o nível novo daqui em diante. */
-      dif.h = dif.h.filter((x) => x.from < next);
-      dif.h.push({ from: next, lv: dest });
-      dif.h.sort((a, b) => (a.from < b.from ? -1 : 1));
-      toast(
-        "📉 " +
-          br(d) +
-          ": " +
-          Math.round(tot) +
-          " min mantiveram a streak, mas o nível caiu de " +
-          cur +
-          " para " +
-          dest +
-          " (0 XP no nível).",
-      );
+    let changed = false;
+    if (dnRepair(k, off, fz)) changed = true;
+    else if (dnCompleteRepair(k)) changed = true;
+    if (k.last && k.last < y) {
+      for (
+        let d = fmt(addD(parse(k.last), 1));
+        d <= y;
+        d = fmt(addD(parse(d), 1))
+      ) {
+        const tot = stkTot(d),
+          cur = lvInfo(xpAt(d)).n,
+          plan = window.CE_QUEDA.planDay({
+            tot,
+            min: stkMin(d),
+            cur,
+            prot: off.has(d) || fz.has(d),
+            already: !!k.dn[d],
+            active: d >= k.dnOn,
+          });
+        if (plan.action !== "count-drop") continue;
+        dnApplyDrop(k, d, cur, plan.dest, tot, false);
+        changed = true;
+      }
     }
+    /* Persistir já: o reparo/queda marca dirty pelo save() e sincroniza
+       como mudança normal deste aparelho (sem conflito falso quando o
+       banco está na mesma base). */
+    if (changed) save();
+    return changed;
   }
   const _ssDn = stkSettle;
   stkSettle = function () {
     try {
       dnProcess();
     } catch (e) {
+      /* Erro na queda não pode fechar o dia: se o fechamento base
+         avançasse k.last, a queda se perderia para sempre. Tenta de
+         novo na próxima renderização. */
       console.error("Queda de nível:", e);
+      return;
     }
     return _ssDn.apply(this, arguments);
   };

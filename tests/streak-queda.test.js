@@ -212,4 +212,169 @@ test("xpForLevelStart: início exato de cada nível", () => {
   assert.strictEqual(lvInfo(Q.xpForLevelStart(16, XPC) - 1).n, 15);
 });
 
+/* ===== Correção 2026-12-29: reparo do dia 28 + fusão no sync =====
+   Espelha dnRepair/dnCompleteRepair (js/nivel-dificuldade.js) e a fusão
+   do applyState (js/v2-ui.js, via Q.mergeStkDn), com a decisão de sync
+   real de js/v2-data.js. Cenário do dono: 27/12 congelamento usado
+   (streak 4 preservada), 28/12 137 min fechou pela regra antiga,
+   29/12 nível 17, streak 0, 114 Elos, dnOn perdido/carimbado 29/12,
+   last já em 28/12, estado sincronizado com o banco. */
+const D = require("../js/v2-data.js");
+
+function donoState() {
+  return {
+    xp: Q.xpForLevelStart(17, XPC) + 37,
+    elos: 114,
+    stk: { dn: {}, dnOn: "2026-12-29", last: "2026-12-28", fz: ["2026-12-27"] },
+    adj: [],
+    difLv: 17,
+    counted: new Set(["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26"]),
+    prot: new Set(["2026-12-27"]),
+  };
+}
+function streakDe(st, ate) {
+  const days = new Set([...st.counted, ...st.prot, ...Object.keys(st.stk.dn)]);
+  let c = 0,
+    d = ate;
+  while (days.has(d)) {
+    if (st.counted.has(d) || st.stk.dn[d]) c++;
+    d = new Date(Date.parse(d + "T12:00:00") - 864e5).toISOString().slice(0, 10);
+  }
+  return c;
+}
+function repair(st, o) {
+  o = o || {};
+  const d = Q.REPAIR_DAY;
+  if (st.stk.dn[d] || st.adj.some((x) => x.dn === d)) return false;
+  const plan = Q.planDay({
+    tot: o.tot != null ? o.tot : 137,
+    min: 155,
+    cur: lvInfo(st.xp).n,
+    prot: !!o.prot,
+    already: false,
+    active: true,
+  });
+  if (plan.action !== "count-drop") return false;
+  st.stk.dn[d] = {
+    from: lvInfo(st.xp).n,
+    to: plan.dest,
+    tot: o.tot != null ? o.tot : 137,
+    min: 155,
+    repair: true,
+  };
+  st.adj.push({ d: "2026-12-29", v: Q.xpForLevelStart(plan.dest, XPC) - st.xp, dn: d });
+  st.xp = Q.xpForLevelStart(plan.dest, XPC);
+  st.difLv = plan.dest;
+  if (st.stk.last >= d) st.elos += 3;
+  return true;
+}
+function completeRepair(st) {
+  if (!Q.repairCompletionNeeded(st.stk.dn, st.adj)) return false;
+  const rec = st.stk.dn[Q.REPAIR_DAY];
+  st.adj.push({
+    d: "2026-12-29",
+    v: Q.xpForLevelStart(rec.to, XPC) - st.xp,
+    dn: Q.REPAIR_DAY,
+  });
+  st.xp = Q.xpForLevelStart(rec.to, XPC);
+  st.difLv = rec.to;
+  if (st.stk.last >= Q.REPAIR_DAY) st.elos += 3;
+  return true;
+}
+
+test("reparo 28/12: dnOn=29/12 e last=28/12 gera streak 5, nível 15, +3 Elos", () => {
+  const st = donoState();
+  assert.strictEqual(streakDe(st, "2026-12-28"), 0); // como amanheceu
+  assert.strictEqual(repair(st), true);
+  assert.strictEqual(streakDe(st, "2026-12-28"), 5);
+  assert.deepStrictEqual(lvInfo(st.xp), { n: 15, r: 0 });
+  assert.strictEqual(st.difLv, 15);
+  assert.strictEqual(Q.minF(15), 110); // mínimo de hoje
+  assert.strictEqual(st.elos, 117);
+  assert.strictEqual(st.adj.length, 1);
+  assert.strictEqual(st.adj[0].d, "2026-12-29");
+});
+
+test("reparo repetido é no-op (sem +3 duplicado)", () => {
+  const st = donoState();
+  repair(st);
+  assert.strictEqual(repair(st), false);
+  assert.strictEqual(completeRepair(st), false);
+  assert.strictEqual(st.elos, 117);
+  assert.strictEqual(st.adj.length, 1);
+  assert.deepStrictEqual(lvInfo(st.xp), { n: 15, r: 0 });
+});
+
+test("dia protegido ou tot>=mínimo: reparo não acontece", () => {
+  const st1 = donoState();
+  assert.strictEqual(repair(st1, { prot: true }), false);
+  assert.strictEqual(st1.elos, 114);
+  const st2 = donoState();
+  assert.strictEqual(repair(st2, { tot: 155 }), false);
+  assert.strictEqual(st2.elos, 114);
+  const st3 = donoState();
+  assert.strictEqual(repair(st3, { tot: 59 }), false);
+});
+
+test("applyState: fusão preserva dn/dnOn locais contra banco sem eles", () => {
+  const local = donoState();
+  repair(local);
+  local.stk.dnOn = Q.DN_SINCE;
+  const m = Q.mergeStkDn(local.stk, { dn: {}, dnOn: "2026-12-29" });
+  assert.ok(m.changed);
+  assert.ok(m.dn["2026-12-28"].repair);
+  assert.strictEqual(m.dnOn, "2026-12-28");
+  // Banco já com a fusão: nada muda, nada a enviar de volta.
+  const m2 = Q.mergeStkDn(local.stk, { dn: local.stk.dn, dnOn: "2026-12-28" });
+  assert.strictEqual(m2.changed, false);
+  // União: dia de queda só do banco também sobrevive.
+  const m3 = Q.mergeStkDn(
+    { dn: { "2026-12-28": { to: 15 } }, dnOn: "2026-12-28" },
+    { dn: { "2026-12-30": { to: 10 } }, dnOn: "2026-12-28" },
+  );
+  assert.ok(m3.dn["2026-12-28"] && m3.dn["2026-12-30"]);
+});
+
+test("reparo sobre estado sincronizado sobe como push, sem conflito", () => {
+  // Banco e aparelho na mesma base (streak 0 já sincronizada): o reparo
+  // local é a única mudança -> push normal, nenhum pop-up.
+  const dec = D.decideSync({
+    localHash: "reparado",
+    remoteHash: "base",
+    baseHash: "base",
+  });
+  assert.strictEqual(dec.action, "push");
+  // Depois de um pull com fusão de dn: base continua sendo o banco e o
+  // local fundido difere -> push de volta, também sem conflito.
+  const dec2 = D.decideSync({
+    localHash: "fundido",
+    remoteHash: "banco-novo",
+    baseHash: "banco-novo",
+  });
+  assert.strictEqual(dec2.action, "push");
+});
+
+test("conflito real + escolher banco: reparo completa sem duplicar +3", () => {
+  const local = donoState();
+  repair(local); // aparelho: nível 15, 117 Elos, dn+adj
+  assert.strictEqual(local.elos, 117);
+  // Banco mudou por outro aparelho e NÃO tem o reparo: dono escolhe o
+  // banco. applyState funde só o registro dn; ajuste/Elos do banco
+  // ficam (114), e a conclusão reaplica o reparo uma única vez.
+  const banco = donoState();
+  banco.stk.dnOn = "2026-12-28";
+  const m = Q.mergeStkDn(local.stk, banco.stk);
+  assert.ok(m.changed);
+  banco.stk.dn = m.dn;
+  banco.stk.dnOn = m.dnOn;
+  assert.strictEqual(streakDe(banco, "2026-12-28"), 5);
+  assert.strictEqual(completeRepair(banco), true);
+  assert.deepStrictEqual(lvInfo(banco.xp), { n: 15, r: 0 });
+  assert.strictEqual(banco.difLv, 15);
+  assert.strictEqual(banco.elos, 117); // 114 + 3, nunca 120
+  assert.strictEqual(completeRepair(banco), false);
+  assert.strictEqual(banco.elos, 117);
+  assert.strictEqual(banco.adj.length, 1);
+});
+
 console.log("\n" + passed + " testes passaram.");

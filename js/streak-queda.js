@@ -15,6 +15,13 @@
 })(typeof window !== "undefined" ? window : null, function () {
   "use strict";
   const MIN_BASE = 60; /* mínimo do nível 1 / faixa 1–5 */
+  /* Ativação fixa: dia em que a regra foi aprovada (2026-12-28), nunca
+     "primeira abertura" — abrir depois da meia-noite não pode deixar o
+     dia da aprovação sem proteção. */
+  const DN_SINCE = "2026-12-28";
+  /* Dia do reparo único: fechou pela regra antiga porque o registro de
+     ativação se perdeu na sincronização (ver nivel-dificuldade.js). */
+  const REPAIR_DAY = "2026-12-28";
 
   /* Mínimo diário por nível (mesma fórmula histórica da dificuldade):
      nível 1 = 60 min, nível 100 = 600 min, arredondado de 5 em 5. */
@@ -66,5 +73,53 @@
     return xp;
   }
 
-  return { MIN_BASE, minF0, rep, minF, bandTop, planDay, xpForLevelStart };
+  /* Fusão dos registros de queda na sincronização: quando um estado
+     baixado do banco substitui o local (applyState), os dias de queda
+     locais nunca podem sumir — sem o registro, a streak zera de novo.
+     dn = união (local vence empate), dnOn = o menor dos dois, nunca
+     depois da ativação fixa. `changed` diz se a fusão difere do estado
+     baixado (aí o aparelho precisa enviar a fusão de volta ao banco;
+     sem isso, o próximo pull apagaria o registro outra vez). */
+  function mergeStkDn(localStk, remoteStk) {
+    const l = localStk && typeof localStk === "object" ? localStk : {};
+    const r = remoteStk && typeof remoteStk === "object" ? remoteStk : {};
+    const lDn = l.dn && typeof l.dn === "object" ? l.dn : {};
+    const rDn = r.dn && typeof r.dn === "object" ? r.dn : {};
+    const dn = Object.assign({}, rDn, lDn);
+    const cand = [l.dnOn, r.dnOn].filter(
+      (x) => typeof x === "string" && x,
+    );
+    let dnOn = cand.length ? cand.sort()[0] : DN_SINCE;
+    if (dnOn > DN_SINCE) dnOn = DN_SINCE;
+    const changed =
+      JSON.stringify(dn) !== JSON.stringify(rDn) || dnOn !== (r.dnOn || null);
+    return { dn, dnOn, changed };
+  }
+
+  /* O reparo do dia 28 já foi registrado (dn com repair:true), mas o
+     ajuste de XP dele não está neste estado — acontece se, num conflito
+     real, o dono escolher a versão do banco (que não tinha o reparo) e
+     só o registro dn sobreviver pela fusão. Nesse caso o reparo precisa
+     ser completado uma vez: ajuste de XP + dificuldade + os +3 Elos.
+     A trava é o próprio ajuste: se ele existe, nada a completar e os
+     +3 nunca duplicam. */
+  function repairCompletionNeeded(dn, adj) {
+    const rec = dn && typeof dn === "object" ? dn[REPAIR_DAY] : null;
+    if (!rec || !rec.repair) return false;
+    return !(Array.isArray(adj) && adj.some((x) => x && x.dn === REPAIR_DAY));
+  }
+
+  return {
+    MIN_BASE,
+    DN_SINCE,
+    REPAIR_DAY,
+    minF0,
+    rep,
+    minF,
+    bandTop,
+    planDay,
+    xpForLevelStart,
+    mergeStkDn,
+    repairCompletionNeeded,
+  };
 });

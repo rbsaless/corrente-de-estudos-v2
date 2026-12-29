@@ -176,12 +176,26 @@
     var keepLast = S && S.idl ? S.idl.last : null;
     // Ocupado/Fora vem do registro de presença, nunca do estado baixado.
     var keepAw = S && S.idl && S.idl.aw ? S.idl.aw : null;
+    // Registros de queda de nível (streak) deste aparelho nunca somem
+    // numa substituição de estado: sem dn/dnOn, a streak zera de novo.
+    // A fusão (união, local vence empate; dnOn = menor) é aplicada sobre
+    // o estado baixado e, se diferir dele, quem chamou marca dirty para
+    // enviar a fusão de volta — senão o próximo pull apagaria de novo.
+    var keepStk = S && S.stk ? S.stk : null;
+    var dnMerged = false;
     applyingRemote = true;
     try {
       S = D.normalizeState(state).state;
       if (keepLast && S.idl && !S.idl.last) S.idl.last = keepLast;
       if (S.idl && typeof S.idl === "object") S.idl.aw = keepAw;
       else if (keepAw) S.idl = { aw: keepAw };
+      if (window.CE_QUEDA && window.CE_QUEDA.mergeStkDn) {
+        var merged = window.CE_QUEDA.mergeStkDn(keepStk, S.stk);
+        if (!S.stk || typeof S.stk !== "object") S.stk = {};
+        S.stk.dn = merged.dn;
+        S.stk.dnOn = merged.dnOn;
+        dnMerged = merged.changed;
+      }
       delete S._imgs;
       if (typeof migrate === "function") migrate();
       save();
@@ -191,6 +205,7 @@
       applyingRemote = false;
     }
     refreshPanel();
+    return dnMerged;
   }
 
   /* ---------- prévia de importação ---------- */
@@ -639,16 +654,22 @@
           // Mudou neste aparelho durante a busca (ex.: ligou
           // Ocupado/Fora): não aplicar o banco por cima; reler e decidir.
           if (lh !== hashAtStart || localHash() !== lh) continue;
-          await applyState(remoteState, { reason: "antes-de-baixar-do-banco" });
+          var dnMergedPull = await applyState(remoteState, {
+            reason: "antes-de-baixar-do-banco",
+          });
           // A base comum é a versão do banco (rh), não o hash depois de
           // applyState/migrate/render criarem campos internos. Usar o
           // hash pós-aplicação fazia base e banco nascerem diferentes e
           // o conflito voltava no F5 sem ninguém mexer em nada.
+          // Exceção: se a fusão dos registros de queda (dn/dnOn) diferiu
+          // do banco, este aparelho tem algo a enviar — dirty e sync
+          // agendado, que sobe como push normal (banco na mesma base,
+          // sem conflito falso nem pop-up).
           CLOUD.setMeta({
             baseHash: rh,
             remoteHash: rh,
             revision: remote.revision || 0,
-            dirty: false,
+            dirty: !!dnMergedPull,
             lastSyncAt: new Date().toISOString(),
           });
           // Para o markDirty, o conhecido é o estado já aplicado aqui:
@@ -657,6 +678,7 @@
           pendingConflict = null;
           conflictPopupDismissed = false;
           setStatus("Dados do banco aplicados neste aparelho ✓");
+          if (dnMergedPull) scheduleSync();
         } else if (decision.action === "push") {
           // Snapshot e hash capturados juntos: é exatamente isto que vai
           // para o banco, mesmo se o estado mudar durante a gravação.
@@ -808,18 +830,23 @@
           remoteHash = D.canonicalHash(remoteState);
         }
       } catch (e) {}
-      await applyState(remoteState, {
+      var dnMergedConflict = await applyState(remoteState, {
         reason: "antes-de-resolver-conflito-com-banco",
       });
+      // A versão do banco foi mantida. Se a fusão preservou registros de
+      // queda locais que o banco não tinha, só isso volta como envio
+      // normal (push sobre a mesma base, sem novo conflito): o reparo
+      // da streak se completa no render e os +3 Elos não duplicam.
       CLOUD.setMeta({
         baseHash: remoteHash,
         remoteHash: remoteHash,
         revision: (remote && remote.revision) || 0,
-        dirty: false,
+        dirty: !!dnMergedConflict,
         lastSyncAt: new Date().toISOString(),
       });
       lastKnownHash = localHash();
       setStatus("Versão do banco mantida ✓");
+      if (dnMergedConflict) scheduleSync();
     } else {
       var snapshot = D.canonicalState(S);
       var snapHash = D.hashState(snapshot);

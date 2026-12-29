@@ -1,5 +1,27 @@
 # Changelog
 
+## Correção da streak: ativação fixa e reparo do dia 28 (2026-12-29)
+
+- A ativação da regra de queda de nível deixou de ser "primeira abertura
+  desta versão" e passou a ser fixa em 2026-12-28, dia da aprovação. O
+  registro (`S.stk.dnOn`) podia ficar só-local e ser apagado por um pull
+  da sincronização; o dia 28 (137 min, mínimo 155) fechou pela regra
+  antiga e a streak zerou indevidamente.
+- Reparo único e idempotente do dia 2026-12-28, mesmo já fechado: se o
+  estudo ficou entre 60 min e o mínimo, sem proteção e sem registro
+  anterior, o dia conta na streak, o nível cai para a faixa estudada
+  com 0 XP a partir de 29/12 e os +3 Elos são pagos uma única vez.
+  Nenhum outro dia é recalculado.
+- `applyState` funde `S.stk.dn` (união, local vence empate) e
+  `S.stk.dnOn` (menor) em vez de descartar os registros locais; se a
+  fusão diferir do banco, o aparelho envia a fusão como push normal,
+  sem conflito falso. Se um conflito real for resolvido para a versão
+  do banco, o reparo se completa uma única vez, sem duplicar Elos.
+- Erro no fechamento com queda não avança mais o fechamento base na
+  mesma renderização, para a queda não se perder.
+- Testes em `tests/streak-queda.test.js` (reparo, idempotência, fusão,
+  push sem conflito e conflito resolvido para o banco).
+
 ## Streak com queda de nível (2026-12-28)
 
 - Nova regra de fechamento do dia, aprovada pelo Rômulo: abaixo do mínimo
