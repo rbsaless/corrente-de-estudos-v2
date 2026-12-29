@@ -21,8 +21,18 @@ const allTasks = () => {
   return r;
 };
 /* tarefas + subtarefas com dia (visão: tarefas, calendário, semana). Subtarefa vira linha "↳ nome · Tarefa pai" */
-const allTasksV = () => {
-  const r = allTasks();
+const allTasksV = (from, to) => {
+  const r = [];
+  const t0 = fmt(now());
+  from = from || fmt(addD(now(), -92));
+  to = to || fmt(addD(now(), 366));
+  allTasks().forEach((o) => {
+    if (window.CE_REC && CE_REC.isRec(o.x)) {
+      CE_REC.expand(o.x, from, to).forEach((occ) =>
+        r.push({ s: o.s, x: CE_REC.occTask(o.x, occ) }),
+      );
+    } else r.push(o);
+  });
   S.subjects.forEach((s) =>
     (s.topics || []).forEach((x) =>
       (x.subs || []).forEach((y) => {
@@ -68,33 +78,8 @@ function viewSeg() {
   return `<div class='seg' role='group' aria-label='Tipo de visão'><button class='${calV === "month" ? "on" : ""}' data-a='cview' data-v='month'>Mensal</button><button class='${calV === "week" ? "on" : ""}' data-a='cview' data-v='week'>Semanal</button></div>`;
 }
 function layoutBlocks(arr) {
-  const MINV = Math.ceil((18 / HH) * 60);
-  const ev = arr
-    .map((z) => ({ z, a: z.a, vb: Math.max(z.b, z.a + MINV) }))
-    .sort((p, q) => p.a - q.a || q.vb - p.vb);
-  let cl = [],
-    ce = 0;
-  const out = [];
-  const flush = () => {
-    const n = cl.reduce((m, z) => Math.max(m, z.c + 1), 1);
-    cl.forEach((e) => {
-      e.z.c = e.c;
-      e.z.n = n;
-      out.push(e.z);
-    });
-    cl = [];
-  };
-  ev.forEach((e) => {
-    if (cl.length && e.a >= ce) flush();
-    const used = cl.filter((z) => z.vb > e.a).map((z) => z.c);
-    let c = 0;
-    while (used.includes(c)) c++;
-    e.c = c;
-    cl.push(e);
-    ce = Math.max(ce, e.vb);
-  });
-  flush();
-  return out;
+  /* só lado a lado com sobreposição real (js/semana-layout.js) */
+  return window.CE_LAYOUT.layoutBlocks(arr);
 }
 function layoutDay(L) {
   return layoutBlocks(
@@ -327,6 +312,7 @@ function dragStart(e) {
   DR = {
     src,
     o,
+    rec: src.dataset.rec || "",
     rs,
     pid: e.pointerId,
     sx: e.clientX,
@@ -423,7 +409,7 @@ function dragUpdate() {
   }
   if (!t) return;
   if (d.rs) {
-    if (t.allday || t.day !== d.o.x.date) return;
+    if (t.allday || t.day !== (d.rec || d.o.x.date)) return;
     const start = hmin(d.o.x.time),
       m = snap(((d.cy - t.top) / HH) * 60 + TOFF);
     let end = Math.min(TEND, Math.max(start + SNAP, m));
@@ -444,10 +430,10 @@ function dragUpdate() {
     d.ok = true;
     return;
   }
-  if (t.month && t.day === d.o.x.date) return;
+  if (t.month && t.day === (d.rec || d.o.x.date)) return;
   if (t.allday) {
     t.el.classList.add("drop");
-    d.tgt = { day: t.day, time: t.month ? d.o.x.time || "" : "" };
+    d.tgt = { day: t.day, time: t.month ? (d.o.x.time || "") : "" };
     d.ok = true;
     return;
   }
@@ -480,7 +466,7 @@ function dragEnd(e) {
     d.src.releasePointerCapture(d.pid);
   } catch (x) {}
   if (!d.active) {
-    if (e && e.type === "pointerup") openTask(d.o.s.id, d.o.x.id);
+    if (e && e.type === "pointerup") openTask(d.o.s.id, d.o.x.id, null, null, d.rec || null);
     return;
   }
   if (e && e.type === "pointercancel") {
@@ -489,6 +475,24 @@ function dragEnd(e) {
   dragEnd.skipClick = Date.now();
   if (!d.ok || !d.tgt) return;
   const x = d.o.x;
+  if (d.rec && window.CE_REC && CE_REC.isRec(x)) {
+    /* arrastar ocorrência = editar só esta vez, sem perguntar */
+    const ov = {};
+    if (d.rs) ov.dur = d.tgt.dur;
+    else if (d.tgt.part) { ov.date = d.tgt.day; ov.part = d.tgt.part; }
+    else {
+      ov.date = d.tgt.day;
+      ov.time = d.tgt.time;
+      ov.part = "";
+      if (!ov.time) ov.dur = 0;
+    }
+    CE_REC.editOcc(x, d.rec, ov);
+    save();
+    calSel = ov.date || d.rec;
+    render();
+    toast("🔁 Só esta vez foi movida; a repetição continua igual.");
+    return;
+  }
   if (d.rs) {
     x.dur = d.tgt.dur;
   } else if (d.tgt.part) {
@@ -532,15 +536,37 @@ document.addEventListener("contextmenu", (e) => {
 });
 
 /* diálogo criar/editar */
-function openTask(sid, tid, day, time) {
+async function openTask(sid, tid, day, time, recDate) {
   {
     const _s = S.subjects.find((v) => v.id === sid),
       _f = _s && tid && subFind(_s, tid);
     if (_f) tid = _f.x.id;
   }
-  const o = tid ? findTask(sid, tid) : null,
+  const o = tid ? findTask(sid, tid) : null;
+  /* ocorrência recorrente: pergunta o alcance antes de editar */
+  let scope = "";
+  if (o && recDate && window.CE_REC && CE_REC.isRec(o.x)) {
+    const ch = await askConfirm({
+      title: "🔁 Tarefa recorrente",
+      text: `"${o.x.name}" se repete. O que você quer editar?`,
+      okLabel: "Todas as próximas",
+      altLabel: "Só esta vez",
+      cancelLabel: "Cancelar",
+    });
+    if (!ch) return;
+    scope = ch === "alt" ? "one" : "future";
+  }
+  const occ =
+      o && scope === "one"
+        ? CE_REC.expand(o.x, recDate, recDate)[0] ||
+          CE_REC.expand(o.x, "0000-01-01", "9999-12-31").find(
+            (z) => z.orig === recDate,
+          )
+        : null,
     x = o
-      ? o.x
+      ? occ
+        ? CE_REC.occTask(o.x, occ)
+        : o.x
       : {
           name: "",
           date: day || calSel || fmt(now()),
@@ -567,17 +593,38 @@ function openTask(sid, tid, day, time) {
     .join("");
   $("#tdBody").dataset.sid = o ? o.s.id : "";
   $("#tdBody").dataset.tid = tid || "";
+  $("#tdBody").dataset.rec = scope ? recDate : "";
+  $("#tdBody").dataset.scope = scope;
   $("#tdBody").style.setProperty("--c", subj.color);
   const dur0 = +(o ? x.dur || x.est || 60 : x.dur || 60),
     qd = (l, v) =>
       `<button type='button' class='tq' data-tq='d' data-v='${v}'>${l}</button>`,
     qu = (v) =>
       `<button type='button' class='tq${dur0 === v ? " on" : ""}' data-tq='u' data-v='${v}'>${v < 60 ? v + " min" : v / 60 + " h"}</button>`;
+  const rec = (o && o.x.rec) || null,
+    freq = scope === "one" ? "" : rec ? rec.freq : "",
+    rDays = rec && rec.days ? rec.days : [((parse(x.date || fmt(now())).getDay() + 6) % 7)],
+    rStart = scope === "future" ? recDate : rec ? rec.start : x.date || fmt(now()),
+    rEnd = rec ? rec.end : "";
+  const recHtml =
+    scope === "one"
+      ? `<p class='sub' style='margin:0'>🔁 Editando só esta vez (${br(recDate)}). A repetição continua igual nos outros dias.</p>`
+      : `<div class='tq-g'><span class='tq-l'>🔁 Repetir</span>
+ <label>Como se repete<select id='td-rf'>
+  <option value=''${!freq ? " selected" : ""}>Não repete</option>
+  <option value='weekly'${freq === "weekly" ? " selected" : ""}>Semanal (escolher os dias)</option>
+  <option value='monthly'${freq === "monthly" ? " selected" : ""}>Mensal (mesmo dia do mês)</option>
+  <option value='annual'${freq === "annual" ? " selected" : ""}>Anual (mesma data)</option>
+ </select></label>
+ <div id='td-rdays'${freq === "weekly" ? "" : " hidden"}><span class='tq-l'>Dias da semana</span><div class='tq-r td-days'>${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((l, i) => `<button type='button' class='tq${rDays.includes(i) ? " on" : ""}' data-rday='${i}' aria-pressed='${rDays.includes(i)}'>${l}</button>`).join("")}</div></div>
+ <div class='r2' id='td-rdates'${freq ? "" : " hidden"}><label>Início da repetição<input type='date' id='td-rs' value='${rStart}'></label><label>Término (obrigatório)<input type='date' id='td-re' value='${rEnd}'></label></div>
+ <p class='sub' id='td-rhint' style='margin:0;font-size:.8rem'${freq ? "" : " hidden"}>Ela aparece marcada em todos os dias de repetição, do início até o término. Não repete para sempre.</p></div>`;
   $("#tdBody").innerHTML =
     `<div class='row'><h2 style='margin:0;font-size:1.3rem'>${o ? "Editar tarefa" : "Nova tarefa"}</h2><button class='ghost' data-w='close'>Fechar</button></div>
  <input type='text' id='td-n' class='td-big' maxlength='80' value='${esc(x.name)}' placeholder='O que você vai estudar ou fazer?' aria-label='Tarefa'>
  <label>Matéria<select id='td-s'>${opts}</select></label>
- <div class='tq-g'><span class='tq-l'>Quando</span><div class='tq-r'>${qd("Hoje", "0")}${qd("Amanhã", "1")}${qd("Em 1 semana", "7")}${qd("Sem data", "")}</div><div class='r2'><label>Dia<input type='date' id='td-d' value='${x.date || ""}'></label><label>Início (opcional)<input type='time' id='td-t' value='${x.time || ""}'></label></div></div>
+ <div class='tq-g'><span class='tq-l'>Quando</span><div class='tq-r'>${qd("Hoje", "0")}${qd("Amanhã", "1")}${qd("Em 1 semana", "7")}${qd("Sem data", "")}</div><div class='r2'><label>Dia<input type='date' id='td-d' value='${scope === "future" ? recDate : x.date || ""}'></label><label>Início (opcional)<input type='time' id='td-t' value='${x.time || ""}'></label></div></div>
+ ${recHtml}
  <div class='tq-g'><span class='tq-l'>Duração</span><div class='tq-r'>${[15, 30, 45, 60, 90, 120].map(qu).join("")}</div><label>Outro valor (min)<input type='number' id='td-u' min='15' max='1440' step='5' value='${dur0}'></label></div>
  <label>Prioridade<select id='td-p'>${Object.entries(PR)
    .map(
@@ -588,9 +635,24 @@ function openTask(sid, tid, day, time) {
  <details class='td-more'${x.est || x.note || x.exam || x.rv ? " open" : ""}><summary>Mais opções</summary>
   <label>⏱ Tempo da tarefa (min)<input type='number' id='td-e' min='0' max='1440' step='5' placeholder='0' value='${x.est || ""}'></label>
   <label>Anotações<textarea id='td-o' rows='2' maxlength='400' placeholder='Resumo, dúvidas, links...'>${esc(x.note || "")}</textarea></label>
-  <label class='ck'><input type='checkbox' id='td-x'${x.exam ? " checked" : ""}> 📝 Prova (gera contagem regressiva)</label><label class='ck'><input type='checkbox' id='td-rv'${x.rv ? " checked" : ""}> 🔁 Revisão espaçada (1, 3, 7 e 21 dias após concluir)</label></details>
- ${o ? `<label class='ck'><input type='checkbox' id='td-c'${x.done ? " checked" : ""}> Concluída</label>` : ""}
- <div class='row'>${o ? `<button class='btn danger' data-w='del'>Excluir</button>` : "<span></span>"}<span><button class='btn' data-w='close'>Cancelar</button> <button class='btn main' data-w='save'>Salvar</button></span></div>`;
+  <label class='ck'><input type='checkbox' id='td-x'${x.exam ? " checked" : ""}> 📝 Prova (gera contagem regressiva)</label><label class='ck'><input type='checkbox' id='td-rv'${x.rv ? " checked" : ""}> Revisão espaçada (1, 3, 7 e 21 dias após concluir)</label></details>
+ ${o ? `<label class='ck'><input type='checkbox' id='td-c'${x.done ? " checked" : ""}> Concluída${scope ? " (só esta vez)" : ""}</label>` : ""}
+ <div class='row'>${o ? `<button class='btn danger' data-w='del'>Excluir${scope === "one" ? " só esta vez" : scope === "future" ? " as próximas" : ""}</button>` : "<span></span>"}<span><button class='btn' data-w='close'>Cancelar</button> <button class='btn main' data-w='save'>Salvar</button></span></div>`;
+  const rf = $("#td-rf");
+  if (rf)
+    rf.addEventListener("change", () => {
+      $("#td-rdays").hidden = rf.value !== "weekly";
+      $("#td-rdates").hidden = !rf.value;
+      $("#td-rhint").hidden = !rf.value;
+      if (rf.value && !$("#td-rs").value)
+        $("#td-rs").value = $("#td-d").value || fmt(now());
+    });
+  $("#tdBody").querySelectorAll("[data-rday]").forEach((b) =>
+    b.addEventListener("click", () => {
+      b.classList.toggle("on");
+      b.setAttribute("aria-pressed", String(b.classList.contains("on")));
+    }),
+  );
   if (!$("#tdlg").open) $("#tdlg").showModal();
   setTimeout(() => {
     const n = $("#td-n");
@@ -610,12 +672,25 @@ $("#tdlg").addEventListener("click", (e) => {
   else if (w === "del") {
     const o = findTask(B.dataset.sid, B.dataset.tid);
     if (!o) return;
-    if (!confirm(`Excluir a tarefa "${o.x.name}"?`)) return;
-    o.s.topics = o.s.topics.filter((y) => y !== o.x);
+    const scope = B.dataset.scope,
+      recDate = B.dataset.rec;
+    if (scope === "one") {
+      if (!confirm(`Excluir só esta vez (${br(recDate)})? As outras repetições continuam.`)) return;
+      CE_REC.skipOcc(o.x, recDate);
+      toast("🔁 Só esta vez foi excluída.");
+    } else if (scope === "future") {
+      if (!confirm(`Excluir "${o.x.name}" desta vez em diante? O passado fica.`)) return;
+      if (CE_REC.deleteFuture(o.x, recDate) === "remove")
+        o.s.topics = o.s.topics.filter((y) => y !== o.x);
+      toast("🔁 Repetições futuras excluídas.");
+    } else {
+      if (!confirm(`Excluir a tarefa "${o.x.name}"?`)) return;
+      o.s.topics = o.s.topics.filter((y) => y !== o.x);
+      toast("Tarefa excluída.");
+    }
     save();
     $("#tdlg").close();
     render();
-    toast("Tarefa excluída.");
   } else if (w === "save") {
     const n = $("#td-n").value.trim();
     if (!n) {
@@ -627,13 +702,111 @@ $("#tdlg").addEventListener("click", (e) => {
       time = $("#td-t").value,
       dur = Math.max(SNAP, parseInt($("#td-u").value) || 60),
       sid = $("#td-s").value,
-      ns = S.subjects.find((s) => s.id === sid);
+      ns = S.subjects.find((s) => s.id === sid),
+      scope = B.dataset.scope,
+      recDate = B.dataset.rec;
     if (time && !date) {
       toast("Escolha um dia para usar o horário.");
       return;
     }
-    let o = B.dataset.tid ? findTask(B.dataset.sid, B.dataset.tid) : null,
-      x;
+    if ($("#td-x").checked && !date) {
+      toast("Escolha o dia da prova.");
+      return;
+    }
+    /* recorrência (fora do escopo "só esta vez") */
+    let rec = null;
+    const rf = $("#td-rf");
+    if (rf && rf.value) {
+      rec = {
+        freq: rf.value,
+        days: [...B.querySelectorAll("[data-rday].on")].map(
+          (z) => +z.dataset.rday,
+        ),
+        start: $("#td-rs").value || date,
+        end: $("#td-re").value,
+        ex: {},
+      };
+      const err = CE_REC.validate(rec);
+      if (err) {
+        toast(err);
+        if (!rec.end) $("#td-re").focus();
+        return;
+      }
+    }
+    const fields = {
+      name: n,
+      date: rec ? rec.start : date,
+      time,
+      dur,
+      prio: $("#td-p").value,
+      est: Math.max(0, Math.min(1440, parseInt($("#td-e").value) || 0)),
+      note: $("#td-o").value.trim(),
+    };
+    if ($("#td-x").checked) fields.exam = true;
+    if ($("#td-rv").checked && !fields.exam) fields.rv = true;
+    let o = B.dataset.tid ? findTask(B.dataset.sid, B.dataset.tid) : null;
+    const c = $("#td-c");
+    if (o && scope === "one") {
+      /* só esta vez: exceção; trocar de matéria vira tarefa avulsa */
+      if (ns && ns !== o.s) {
+        CE_REC.skipOcc(o.x, recDate);
+        const nt = Object.assign({}, fields, {
+          id: "t" + Date.now().toString(36),
+          done: false,
+          doneAt: "",
+        });
+        if (!fields.exam) delete nt.exam;
+        (ns.topics = ns.topics || []).push(nt);
+        if (c && c.checked) setDone(ns, nt, true);
+      } else {
+        const ov = Object.assign({}, fields, {
+          exam: fields.exam || false,
+          rv: fields.rv || false,
+        });
+        CE_REC.editOcc(o.x, recDate, ov);
+        if (c) {
+          const cur = !!(o.x.rec.ex[recDate] && o.x.rec.ex[recDate].done);
+          if (c.checked !== cur)
+            CE_REC.setOccDone(o.x, recDate, c.checked, fmt(now()));
+        }
+      }
+      save();
+      calSel = date || recDate;
+      $("#tdlg").close();
+      render();
+      toast("🔁 Só esta vez foi atualizada.");
+      return;
+    }
+    if (o && scope === "future") {
+      if (rec) rec.ex = {};
+      const nt = CE_REC.splitFuture(
+        o.x,
+        recDate,
+        fields,
+        rec || { freq: "weekly", days: [], start: date, end: date, ex: {} },
+      );
+      if (!rec) {
+        /* desligou a repetição daqui em diante: vira tarefa única */
+        if (nt) {
+          delete nt.rec;
+          nt.id = "t" + Date.now().toString(36);
+          ((ns || o.s).topics = (ns || o.s).topics || []).push(nt);
+        } else delete o.x.rec;
+      } else if (nt) {
+        nt.id = "t" + Date.now().toString(36);
+        ((ns || o.s).topics = (ns || o.s).topics || []).push(nt);
+      } else if (ns && ns !== o.s) {
+        o.s.topics = o.s.topics.filter((y) => y !== o.x);
+        (ns.topics = ns.topics || []).push(o.x);
+      }
+      save();
+      calSel = date || recDate;
+      $("#tdlg").close();
+      render();
+      toast("🔁 Repetições futuras atualizadas.");
+      return;
+    }
+    let x;
     if (o) {
       x = o.x;
       if (ns && ns !== o.s) {
@@ -654,38 +827,40 @@ $("#tdlg").addEventListener("click", (e) => {
       (ns.topics = ns.topics || []).push(x);
       calSub = ns.id;
     }
-    if ($("#td-x").checked && !date) {
-      toast("Escolha o dia da prova.");
-      return;
-    }
-    x.name = n;
-    x.date = date;
-    x.time = time;
-    x.prio = $("#td-p").value;
-    if ($("#td-x").checked) x.exam = true;
+    Object.assign(x, fields);
+    if (fields.exam) x.exam = true;
     else delete x.exam;
-    if ($("#td-rv").checked && !x.exam) x.rv = true;
+    if (fields.rv) x.rv = true;
     else {
       delete x.rv;
       unsched(x);
     }
-    x.est = Math.max(0, Math.min(1440, parseInt($("#td-e").value) || 0));
-    x.note = $("#td-o").value.trim();
-    if (time || x.dur || !o) x.dur = dur;
+    if (rec) {
+      rec.ex = (x.rec && x.rec.ex) || {};
+      x.rec = rec;
+      x.date = rec.start;
+      x.done = false;
+      x.doneAt = "";
+    } else delete x.rec;
     if (!time && !o) delete x.time;
-    const c = $("#td-c");
-    if (c && c.checked !== !!x.done)
+    if (c && c.checked !== !!x.done && !rec)
       setDone(findTask(ns.id, x.id).s, x, c.checked);
     save();
-    if (date) calSel = date;
+    if (x.date) calSel = x.date;
     $("#tdlg").close();
     render();
-    toast(o ? "Tarefa atualizada." : "Tarefa criada.");
+    toast(
+      rec
+        ? `🔁 Tarefa recorrente ${o ? "atualizada" : "criada"}: aparece até ${br(rec.end)}.`
+        : o
+          ? "Tarefa atualizada."
+          : "Tarefa criada.",
+    );
   }
 });
 document.addEventListener("click", (e) => {
   const b = e.target.closest('[data-a="tedit"]');
-  if (b) openTask(b.dataset.id, b.dataset.tid);
+  if (b) openTask(b.dataset.id, b.dataset.tid, null, null, b.dataset.rec || null);
 });
 $("#tdlg").addEventListener("close", () => {
   const d = $("#dlg");

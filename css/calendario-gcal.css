@@ -433,7 +433,13 @@ body.gc-full #cal {
 .gc-wd.today span { color: var(--gc-acc); }
 .gc-wd.today b { background: var(--gc-acc); color: var(--gc-acc-tx); font-weight: 600; }
 
-.gc-wad { border-bottom: 1px solid var(--gc-bd); background: var(--gc-bg); }
+.gc-wad {
+  border-bottom: 1px solid var(--gc-bd);
+  background: var(--gc-bg);
+  align-items: stretch;
+}
+.gc-wb { align-items: start; }
+.gc-wb .wk-col { margin: 0; align-self: start; }
 .wk-ad {
   border-left: 1px solid var(--gc-bd);
   padding: 3px;
@@ -441,9 +447,14 @@ body.gc-full #cal {
   flex-direction: column;
   gap: 2px;
   min-height: 24px;
+  max-height: 104px;
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
 }
 .wk-sd {
-  background: var(--gc-hov);
+  background: var(--c, var(--gc-acc));
+  color: var(--k, #fff);
   border-left: 3px solid var(--c, var(--gc-acc));
   border-radius: 4px;
   padding: 2px 5px;
@@ -492,9 +503,9 @@ body.gc-full #cal {
 }
 .wk-ev.dn { opacity: 0.55; text-decoration: line-through; }
 .wk-ss {
-  background: color-mix(in srgb, var(--gc-acc) 16%, transparent);
-  border: 1px dashed var(--c, var(--gc-acc));
-  color: var(--gc-tx);
+  background: var(--c, var(--gc-acc));
+  border: 1px solid var(--c, var(--gc-acc));
+  color: var(--k, #fff);
   z-index: 3;
 }
 .wk-now {
@@ -813,3 +824,7 @@ body.gc-full #cal {
   .gc-bgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gc-block { min-height: 96px; }
 }
+
+/* recorrência: dias da semana no diálogo da tarefa */
+.td-days { flex-wrap: wrap; }
+.td-days .tq { min-width: 44px; }

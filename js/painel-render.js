@@ -5,7 +5,7 @@ const taskCmp = (a, b) =>
 function taskRow(s, x, withDate) {
   const t = fmt(now()),
     late = !x.done && x.date && x.date < t;
-  return `<div class='tp${x.done ? " dn" : ""}' style='--c:${s.color}'><button class='chk' data-a='ctog' data-id='${s.id}' data-tid='${x.id}' aria-label='${x.done ? "Reabrir tarefa" : "Concluir tarefa"}'>${x.done ? "✓" : ""}</button><div class='tb'><div class='tn'>${xn(x)}</div><div class='tm'><span class='sd'>${esc(s.name)}</span><span class='est'>${x.time ? "🕒 " + x.time + " · " : ""}${PR[x.prio] || ""}${x.est ? " · " + x.est + " min" : ""}${x.spent ? " · ⏱ " + hh(x.spent) : ""}</span>${late && withDate ? `<span class='lt'>Atrasada · ${br(x.date)}</span>` : ""}</div></div></div>`;
+  return `<div class='tp${x.done ? " dn" : ""}' style='--c:${s.color}'><button class='chk' data-a='ctog' data-id='${s.id}' data-tid='${x.id}'${x.recOcc ? ` data-rec='${x.recOcc}'` : ""} aria-label='${x.done ? "Reabrir tarefa" : "Concluir tarefa"}'>${x.done ? "✓" : ""}</button><div class='tb'><div class='tn'>${x.recOcc ? "🔁 " : ""}${xn(x)}</div><div class='tm'><span class='sd'>${esc(s.name)}</span><span class='est'>${x.time ? "🕒 " + x.time + " · " : ""}${PR[x.prio] || ""}${x.est ? " · " + x.est + " min" : ""}${x.spent ? " · ⏱ " + hh(x.spent) : ""}</span>${late && withDate ? `<span class='lt'>Atrasada · ${br(x.date)}</span>` : ""}</div></div></div>`;
 }
 function dayTop() {
   const t = fmt(now()),
@@ -175,7 +175,16 @@ function renderHomeTasks() {
         +!!a.x.done - +!!b.x.done ||
         (a.x.date < b.x.date ? -1 : a.x.date > b.x.date ? 1 : 0) ||
         (a.x.time || "99").localeCompare(b.x.time || "99"),
-    );
+    )
+    .filter((o, i, arr) => {
+      /* recorrente atrasada: só a mais recente, sem inundar a home */
+      if (!o.x.recOcc || o.x.done || o.x.date >= t) return true;
+      return !arr.some(
+        (z) =>
+          z.x.recOcc && z.x.id === o.x.id && !z.x.done &&
+          z.x.date > o.x.date && z.x.date < t,
+      );
+    });
   const pend = L.filter((o) => !o.x.done).length,
     late = L.filter((o) => !o.x.done && o.x.date < t).length,
     V = L.slice(0, 5);
@@ -819,6 +828,17 @@ document.addEventListener("click", (e) => {
     }
     renderCal();
   } else if (a === "ctog") {
+    if (b.dataset.rec && window.CE_REC) {
+      const x = (s.topics || []).find((y) => y.id === b.dataset.tid);
+      if (!x || !CE_REC.isRec(x)) return;
+      const cur = !!(x.rec.ex && x.rec.ex[b.dataset.rec] && x.rec.ex[b.dataset.rec].done);
+      CE_REC.setOccDone(x, b.dataset.rec, !cur, fmt(now()));
+      if (!cur && x.est && !(b.dataset.rec in s.days)) s.days[b.dataset.rec] = x.est;
+      save();
+      render();
+      if (!cur) toast("🔁 Feita! A próxima repetição volta zerada.");
+      return;
+    }
     const sf = subFind(s, b.dataset.tid);
     if (sf) {
       sf.y.done = !sf.y.done;

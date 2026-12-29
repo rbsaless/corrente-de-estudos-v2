@@ -30,7 +30,7 @@ function tkRow(s, x, showDate) {
     meta.push(
       `<span class="${late ? "lt" : ""}">${late ? "Atrasada · " : ""}${bd(x.date).slice(0, 5)}</span>`,
     );
-  return `<div class="tk-r${x.done ? " dn" : ""}" style="--c:${s.color}"><button type="button" class="tk-ck" data-a="ctog" data-id="${s.id}" data-tid="${x.id}" aria-label="${x.done ? "Reabrir tarefa" : "Concluir tarefa"}">${x.done ? "✓" : ""}</button><div class="tk-b" role="button" tabindex="0" data-a="tedit" data-id="${s.id}" data-tid="${x.id}"><div class="tk-t">${xn(x)}</div><div class="tk-m">${meta.join("")}</div></div></div>`;
+  return `<div class="tk-r${x.done ? " dn" : ""}" style="--c:${s.color}"><button type="button" class="tk-ck" data-a="ctog" data-id="${s.id}" data-tid="${x.id}"${x.recOcc ? ` data-rec="${x.recOcc}"` : ""} aria-label="${x.done ? "Reabrir tarefa" : "Concluir tarefa"}">${x.done ? "✓" : ""}</button><div class="tk-b" role="button" tabindex="0" data-a="tedit" data-id="${s.id}" data-tid="${x.id}"${x.recOcc ? ` data-rec="${x.recOcc}"` : ""}><div class="tk-t">${x.recOcc ? "🔁 " : ""}${xn(x)}</div><div class="tk-m">${meta.join("")}</div></div></div>`;
 }
 /* visão (lista | colunas) e semana exibida (0 = atual, ±1...) */
 let tkV = (() => {
@@ -69,7 +69,19 @@ function tkHtml(emb) {
       (a.x.time || "99").localeCompare(b.x.time || "99") ||
       String(a.x.name).localeCompare(String(b.x.name));
   open.sort(cmp);
-  const late = open.filter((o) => o.x.date && o.x.date < t),
+  const late = open.filter(
+      (o) =>
+        o.x.date &&
+        o.x.date < t &&
+        !(
+          o.x.recOcc &&
+          open.some(
+            (z) =>
+              z.x.recOcc && z.x.id === o.x.id &&
+              z.x.date > o.x.date && z.x.date < t,
+          )
+        ),
+    ),
     nod = open.filter((o) => !o.x.date),
     by = {};
   open

@@ -73,9 +73,9 @@
   const onCal = () => curPage === "relatorio" && rTab === "cal";
 
   /* tarefas por dia (mensal ignora subtarefas concluídas, como antes) */
-  function byDay(skipDoneSubs) {
+  function byDay(skipDoneSubs, from, to) {
     const by = {};
-    allTasksV().forEach((o) => {
+    allTasksV(from, to).forEach((o) => {
       if (!o.x.date) return;
       if (skipDoneSubs && o.x.sub && o.x.done) return;
       (by[o.x.date] = by[o.x.date] || []).push(o);
@@ -83,7 +83,9 @@
     return by;
   }
   /* todas as tarefas e subtarefas são arrastáveis e editáveis por clique */
-  const itemAttr = (s, x) => `data-sid='${s.id}' data-tid='${x.id}'`;
+  const itemAttr = (s, x) =>
+    `data-sid='${s.id}' data-tid='${x.id}'${x.recOcc ? ` data-rec='${x.recOcc}'` : ""}`;
+  const recMark = (x) => (x.recOcc ? "🔁 " : "");
 
   /* ---------- barra superior ---------- */
   function topbar(t) {
@@ -191,16 +193,29 @@
       const late = !x.done && x.date < t;
       chip = `<span class='gc-chp${late ? " late" : ""}'>${I.clock}${late ? relTxt(diff(x.date, t)) : dShort(x.date, t)}${x.time ? ", " + esc(x.time) : ""}</span>`;
     }
-    const body = `<div class='gc-tt'>${xn(x)}</div><div class='gc-tm'>${chip}<span class='gc-ts' title='${esc(s.name)}'>${esc(s.name)}</span></div>`;
-    const ck = `<button type='button' class='gc-ck wk-chk' data-a='ctog' data-id='${s.id}' data-tid='${x.id}' aria-label='${x.done ? "Reabrir tarefa" : "Concluir tarefa"}'>${x.done ? "✓" : ""}</button>`;
-    return `<div class='gc-tr wk-tc${x.done ? " dn" : ""}' data-sid='${s.id}' data-tid='${x.id}' style='--c:${s.color}'>${ck}<div class='gc-tb' role='button' tabindex='0' data-sid='${s.id}' data-tid='${x.id}'>${body}</div></div>`;
+    const body = `<div class='gc-tt'>${recMark(x)}${xn(x)}</div><div class='gc-tm'>${chip}<span class='gc-ts' title='${esc(s.name)}'>${esc(s.name)}</span></div>`;
+    const ck = `<button type='button' class='gc-ck wk-chk' data-a='ctog' data-id='${s.id}' data-tid='${x.id}'${x.recOcc ? ` data-rec='${x.recOcc}'` : ""} aria-label='${x.done ? "Reabrir tarefa" : "Concluir tarefa"}'>${x.done ? "✓" : ""}</button>`;
+    return `<div class='gc-tr wk-tc${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='--c:${s.color}'>${ck}<div class='gc-tb' role='button' tabindex='0' ${itemAttr(s, x)}>${body}</div></div>`;
   }
   function tasksPanel(t) {
     const A = S.subjects.filter((s) => !s.arch);
     if (TF !== "all" && !A.some((s) => s.id === TF)) TF = "all";
-    const all = allTasksV().filter(
-        (o) => !o.s.arch && (TF === "all" || o.s.id === TF),
-      ),
+    const seenRec = new Set();
+    const all = allTasksV()
+      .filter((o) => !o.s.arch && (TF === "all" || o.s.id === TF))
+      .sort(
+        (a, b) =>
+          (a.x.date || "9999").localeCompare(b.x.date || "9999") ||
+          (a.x.time || "99").localeCompare(b.x.time || "99"),
+      )
+      .filter((o) => {
+        /* recorrente no painel: só a próxima ocorrência aberta */
+        if (!o.x.recOcc || o.x.done) return true;
+        const k = o.s.id + "|" + o.x.id;
+        if (seenRec.has(k)) return false;
+        seenRec.add(k);
+        return true;
+      }),
       cmp = (a, b) =>
         (a.x.date || "9999").localeCompare(b.x.date || "9999") ||
         (a.x.time || "99").localeCompare(b.x.time || "99") ||
@@ -247,7 +262,7 @@
         Math.ceil(
           (((first.getDay() + 6) % 7) + new Date(y, m, 0).getDate()) / 7,
         ) * 7,
-      by = byDay(true),
+      by = byDay(true, fmt(start), fmt(addD(start, total - 1))),
       studied = (k) => S.subjects.some((s) => k in s.days);
     let cells = "";
     for (let i = 0; i < total; i++) {
@@ -259,7 +274,7 @@
         mk = (studied(k) ? "🔥" : "") + (rv ? "🔁" + rv : ""),
         chips = L.map(
           ({ s, x }) =>
-            `<div class='gc-chip mc${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}<span>${xn(x)}</span></div>`,
+            `<div class='gc-chip mc${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}<span>${recMark(x)}${xn(x)}</span></div>`,
         ).join("");
       cells += `<div class='cd gc-cell${k === t ? " today" : ""}${k === calSel ? " sel" : ""}${d.getMonth() !== m - 1 ? " out" : ""}' data-a='cday' data-k='${k}' style='${tot ? `--heat:${Math.min(16, Math.max(3, Math.round((tot / 120) * 16)))}%` : ""}' aria-label='${br(k)}: ${L.length} tarefa${pl(L.length)}'>
  <div class='gc-dh'>${i < 7 ? `<span class='gc-wl'>${DIAS[i].toUpperCase()}.</span>` : ""}<span class='gc-dn'>${d.getDate() === 1 ? d.getDate() + " " + mAb(d.getMonth()) : d.getDate()}</span></div>${mk ? `<span class='gc-mk'>${mk}</span>` : ""}
@@ -273,7 +288,7 @@
     const mon = parse(calW),
       days = Array.from({ length: 7 }, (_, i) => fmt(addD(mon, i))),
       by = {};
-    allTasksV().forEach((o) => {
+    allTasksV(days[0], days[6]).forEach((o) => {
       if (o.x.date) (by[o.x.date] = by[o.x.date] || []).push(o);
     });
     const W = (wkInfo = wkStudy(days));
@@ -303,7 +318,7 @@
         const L = (by[k] || []).filter((o) => !o.x.time),
           tk = L.map(
             ({ s, x }) =>
-              `<div class='wk-chip${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'>${x.done ? "✓ " : ""}${xn(x)}</div>`,
+              `<div class='wk-chip${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'>${x.done ? "✓ " : ""}${recMark(x)}${xn(x)}</div>`,
           ).join(""),
           sd = (W.un[k] || [])
             .map(
@@ -321,38 +336,41 @@
     const cols = days
       .map((k) => {
         const L = (by[k] || []).filter((o) => o.x.time),
-          SL = W.ss[k] || [],
-          MV = Math.ceil((18 / HH) * 60),
-          ovl = L.some((o) => {
-            const a1 = hmin(o.x.time),
-              b1 = a1 + Math.max(durOf(o.x), MV);
-            return SL.some((z) => z.a < b1 && a1 < Math.max(z.b, z.a + MV));
-          }),
-          ln = ovl
-            ? { pl: [0, 56], rl: [56, 44] }
-            : { pl: [0, 100], rl: [0, 100] };
-        const evs = layoutDay(L)
-          .map(({ o, a, b, c, n }) => {
-            const { s, x } = o,
+          SL = W.ss[k] || [];
+        /* tarefas e sessões no MESMO layout: lado a lado só quando
+           há sobreposição real de horário; senão largura total */
+        const items = layoutBlocks([
+          ...L.map((o) => ({
+            kind: "ev",
+            o,
+            a: hmin(o.x.time),
+            b: Math.min(1440, hmin(o.x.time) + durOf(o.x)),
+          })),
+          ...SL.map((z, i) => ({
+            kind: "ss",
+            z,
+            i,
+            a: z.a,
+            b: Math.min(z.b, 1440),
+          })),
+        ]);
+        const html = items
+          .map((it) => {
+            const { a, b, c, n } = it,
               top = (a / 60) * HH,
-              hgt = Math.max(((b - a) / 60) * HH, 16),
-              w = ln.pl[1] / n,
-              rng = `${mhm(a)}–${mhm(Math.min(b, 1440))}`;
-            return `<div class='wk-ev${x.done ? " dn" : ""}' data-sid='${s.id}' data-tid='${x.id}' style='${stl(s)};top:${top}px;height:${hgt - 1}px;left:calc(${ln.pl[0] + c * w}% + 1px);width:calc(${w}% - 3px)' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}${x.done ? " (concluída)" : ""} · ${rng}'><button type='button' class='wk-chk' data-a='ctog' data-id='${s.id}' data-tid='${x.id}' aria-label='${x.done ? "Reabrir tarefa" : "Concluir tarefa"}'>${x.done ? "✓" : ""}</button><div class='wk-t'>${xn(x)}</div>${hgt >= 34 && n < 3 ? `<small>${rng} · ${esc(s.name)}</small>` : ""}<div class='wk-rs' aria-hidden='true'></div></div>`;
+              hgt = Math.max(((b - a) / 60) * HH, 15),
+              w = 100 / n,
+              rng = `${mhm(a)}–${mhm(Math.min(b, 1440))}`,
+              pos = `top:${top}px;height:${hgt - 1}px;left:calc(${c * w}% + 1px);width:calc(${w}% - 3px)`;
+            if (it.kind === "ss") {
+              const { z, i } = it;
+              return `<div class='wk-ss' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}' style='${stl(z.s)};${pos}' title='⏱ ${esc(z.s.name)} · ${rng}'><b>${esc(z.s.name)}</b>${hgt >= 34 && n < 3 ? `<small>${rng}</small>` : ""}</div>`;
+            }
+            const { s, x } = it.o;
+            return `<div class='wk-ev${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)};${pos}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}${x.done ? " (concluída)" : ""} · ${rng}'><button type='button' class='wk-chk' data-a='ctog' data-id='${s.id}' data-tid='${x.id}'${x.recOcc ? ` data-rec='${x.recOcc}'` : ""} aria-label='${x.done ? "Reabrir tarefa" : "Concluir tarefa"}'>${x.done ? "✓" : ""}</button><div class='wk-t'>${recMark(x)}${xn(x)}</div>${hgt >= 34 && n < 3 ? `<small>${rng} · ${esc(s.name)}</small>` : ""}<div class='wk-rs' aria-hidden='true'></div></div>`;
           })
           .join("");
-        const ssh = layoutBlocks(
-          SL.map((z, i) => ({ z, i, a: z.a, b: Math.min(z.b, 1440) })),
-        )
-          .map(({ z, i, a, b, c, n }) => {
-            const top = (a / 60) * HH,
-              hgt = Math.max(((b - a) / 60) * HH, 16),
-              w = ln.rl[1] / n,
-              rng = `${mhm(a)}–${mhm(Math.min(b, 1440))}`;
-            return `<div class='wk-ss' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}' style='${stl(z.s)};top:${top}px;height:${hgt - 1}px;left:calc(${ln.rl[0] + c * w}% + 1px);width:calc(${w}% - 3px)' title='⏱ ${esc(z.s.name)} · ${rng}'><b>${esc(z.s.name)}</b>${hgt >= 34 && n < 3 ? `<small>${rng}</small>` : ""}</div>`;
-          })
-          .join("");
-        return `<div class='wk-col${k === t ? " today" : ""}' data-a='wslot' data-day='${k}' style='--hh:${HH}px;height:${(span / 60) * HH}px'>${evs}${ssh}${k === t ? "<div class='wk-now' id='wkNow'></div>" : ""}</div>`;
+        return `<div class='wk-col${k === t ? " today" : ""}' data-a='wslot' data-day='${k}' style='--hh:${HH}px;height:${(span / 60) * HH}px'>${html}${k === t ? "<div class='wk-now' id='wkNow'></div>" : ""}</div>`;
       })
       .join("");
     return `<div class='gc-wsc' id='wkSc'>
@@ -367,7 +385,7 @@
   function dayBlocks(t) {
     const B = window.CE_BLOCOS;
     if (!B) return "";
-    const L = allTasksV()
+    const L = allTasksV(calSel, calSel)
       .filter((o) => o.x.date === calSel && !(o.x.sub && o.x.done))
       .sort(
         (a, b) =>
@@ -385,7 +403,7 @@
       const chips = items
         .map(
           ({ s, x }) =>
-            `<div class='gc-chip gc-bchip${x.done ? " dn" : ""}${pick && pick.sid === s.id && pick.tid === x.id ? " picked" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'><span class='gc-bn'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}${xn(x)}</span><small>${esc(s.name)}</small><button type='button' class='gc-pick' data-a='gcpick' data-sid='${s.id}' data-tid='${x.id}' aria-label='Mover ${esc(x.name)} para outro bloco' title='Mover para outro bloco'>⇄</button></div>`,
+            `<div class='gc-chip gc-bchip${x.done ? " dn" : ""}${pick && pick.sid === s.id && pick.tid === x.id ? " picked" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'><span class='gc-bn'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}${recMark(x)}${xn(x)}</span><small>${esc(s.name)}</small><button type='button' class='gc-pick' data-a='gcpick' data-sid='${s.id}' data-tid='${x.id}'${x.recOcc ? ` data-rec='${x.recOcc}'` : ""} aria-label='Mover ${esc(x.name)} para outro bloco' title='Mover para outro bloco'>⇄</button></div>`,
         )
         .join("");
       return `<div class='gc-block${pick ? " picking" : ""}' data-part='${part.id}' data-day='${calSel}' aria-label='${part.label}'>
@@ -417,7 +435,7 @@
     const wk = calV === "week",
       main = wk ? week(t) : month(t),
       legend = wk
-        ? `<div class='gc-lg'><span><i></i>planejado (tarefas; concluídas ficam riscadas)</span><span><i class='r'></i>realizado (cronômetro e registros)</span></div>`
+        ? `<div class='gc-lg'><span><i></i>planejado (tarefas com caixinha; concluídas ficam riscadas)</span><span><i class='r'></i>realizado (cronômetro e registros)</span></div>`
         : "";
     el.innerHTML = `<div class='gc${side ? "" : " noside"}${tasks ? "" : " notasks"}' data-v='${calV}'>
  ${topbar(t)}
@@ -497,7 +515,7 @@
   function openPop(b) {
     closePop();
     const k = b.dataset.k,
-      L = byDay(true)[k] || [],
+      L = byDay(true, k, k)[k] || [],
       host = b.closest(".gc-main"),
       cell = b.closest(".gc-cell");
     if (!host || !cell) return;
@@ -508,7 +526,7 @@
     p.className = "gc-pop";
     p.setAttribute("role", "dialog");
     p.setAttribute("aria-label", "Tarefas de " + br(k));
-    p.innerHTML = `<button type='button' class='gc-ib sm gc-px' data-a='gcpopx' aria-label='Fechar'>${I.close}</button><div class='gc-ph'><span>${DIAS[(d.getDay() + 6) % 7].toUpperCase()}.</span><b>${d.getDate()}</b></div>${L.map(({ s, x }) => `<div class='gc-chip${x.done ? " dn" : ""}' data-a='tedit' data-id='${s.id}' data-tid='${x.id}' style='${stl(s)}'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}<span>${xn(x)}</span></div>`).join("")}`;
+    p.innerHTML = `<button type='button' class='gc-ib sm gc-px' data-a='gcpopx' aria-label='Fechar'>${I.close}</button><div class='gc-ph'><span>${DIAS[(d.getDay() + 6) % 7].toUpperCase()}.</span><b>${d.getDate()}</b></div>${L.map(({ s, x }) => `<div class='gc-chip${x.done ? " dn" : ""}' data-a='tedit' data-id='${s.id}' data-tid='${x.id}'${x.recOcc ? ` data-rec='${x.recOcc}'` : ""} style='${stl(s)}'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}<span>${recMark(x)}${xn(x)}</span></div>`).join("")}`;
     host.appendChild(p);
     const w = Math.max(240, cr.width + 20);
     p.style.width = w + "px";
@@ -535,9 +553,19 @@
       const blk = e.target.closest(".gc-block");
       if (blk && !e.target.closest(".gc-bchip")) {
         const o = findTask(pick.sid, pick.tid),
-          B = window.CE_BLOCOS;
+          B = window.CE_BLOCOS,
+          recDate = pick.rec;
         pick = null;
-        if (o && B && B.moveToPart(o.x, blk.dataset.day, blk.dataset.part)) {
+        if (o && recDate && window.CE_REC && CE_REC.isRec(o.x)) {
+          CE_REC.editOcc(o.x, recDate, {
+            date: blk.dataset.day,
+            part: blk.dataset.part,
+          });
+          save();
+          calSel = blk.dataset.day;
+          render();
+          toast("🔁 Só esta vez foi movida; a repetição continua igual.");
+        } else if (o && B && B.moveToPart(o.x, blk.dataset.day, blk.dataset.part)) {
           save();
           calSel = o.x.date;
           render();
@@ -558,7 +586,7 @@
       pick =
         pick && pick.sid === b.dataset.sid && pick.tid === b.dataset.tid
           ? null
-          : { sid: b.dataset.sid, tid: b.dataset.tid };
+          : { sid: b.dataset.sid, tid: b.dataset.tid, rec: b.dataset.rec || "" };
       renderCal();
     } else if (a === "gcside") {
       side = !side;
@@ -624,7 +652,7 @@
       e.target.classList.contains("gc-tb")
     ) {
       e.preventDefault();
-      openTask(e.target.dataset.sid, e.target.dataset.tid);
+      openTask(e.target.dataset.sid, e.target.dataset.tid, null, null, e.target.dataset.rec || null);
     }
   });
 

@@ -1,5 +1,29 @@
 # Changelog
 
+## Semana alinhada, cartão sólido e tarefas recorrentes (2026-12-29)
+
+- Grade semanal: lado a lado só com sobreposição real de horário.
+  A altura mínima visual da caixa não cria mais sobreposição falsa
+  (ex.: sessão 15:53–16:05 e outra 16:12 ficavam lado a lado) e
+  tarefas/sessões usam o mesmo layout, sem a divisão fixa do dia
+  em duas faixas. Sem sobreposição: largura total, um embaixo do
+  outro. Lógica pura em `js/semana-layout.js`.
+- Cartão de sessão estudada com cor sólida da matéria (sem
+  transparência), texto legível pelo contraste; mesmo no chip
+  sem-horário. Chips do mensal/blocos já eram sólidos.
+- Faixa de tarefas sem horário com a mesma altura nas 7 colunas
+  (teto com rolagem própria) e grade de horas alinhada entre os dias.
+- Tarefas recorrentes: ao criar/editar, Repetir semanal (escolher
+  os dias), mensal ou anual, com início e término obrigatórios
+  (nunca para sempre). Aparece marcada com 🔁 em todos os dias de
+  repetição até o término (mensal, semanal, blocos do dia; painel
+  lateral só a próxima). Concluir marca só aquela vez; editar/apagar
+  pergunta "só esta vez ou todas as próximas"; arrastar muda só
+  aquela vez. Mensal dia 31 cai no último dia dos meses curtos;
+  anual 29/02 cai em 28/02 fora de ano bissexto. Modelo +
+  exceções por data em `js/recorrentes.js`, ocorrências virtuais.
+- Testes em `tests/recorrentes-semana.test.js`.
+
 ## Calendário: ordem dos blocos do dia (2026-12-29)
 
 - Ordem de exibição ajustada a pedido do Rômulo, direto na main:
