@@ -1,5 +1,21 @@
 # Changelog
 
+## Calendário: visão do dia em blocos (2026-12-29)
+
+- Em Planejar → Calendário, embaixo do calendário aparece o dia
+  selecionado dividido em blocos, nesta ordem: Sem horário · Manhã ·
+  Tarde · Noite · Madrugada. Arrastar uma tarefa para um bloco muda o
+  período dela (do painel lateral/calendário, ganha dia + período);
+  alternativa tocar em ⇄ e depois no bloco, para o tablet.
+- Novo campo opcional `part` na tarefa; horário existente é preservado
+  e, sem `part`, o bloco vem do horário (madrugada 0h–5h, manhã
+  5h–12h, tarde 12h–18h, noite 18h–24h). Tarefas antigas intactas.
+- A faixa acompanha o tema (claro/escuro/clássico) pelas variáveis
+  gerais do app; testado e aprovado pelo Rômulo na branch
+  `teste/dia-em-blocos` antes de subir.
+- Lógica pura em `js/dia-blocos.js`, testes em
+  `tests/dia-blocos.test.js`.
+
 ## Correção da streak: ativação fixa e reparo do dia 28 (2026-12-29)
 
 - A ativação da regra de queda de nível deixou de ser "primeira abertura

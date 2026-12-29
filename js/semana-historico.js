@@ -37,6 +37,7 @@ const allTasksV = () => {
               prio: x.prio,
               est: 0,
               time: y.time || "",
+              part: y.part || "",
               note: "",
               sub: true,
               pid: x.id,
@@ -286,6 +287,11 @@ function setPv(pv, top, hgt, txt) {
 }
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 function colAt(x, y) {
+  for (const c of document.querySelectorAll(".gc-block")) {
+    const r = c.getBoundingClientRect();
+    if (x >= r.left && x < r.right && y >= r.top && y <= r.bottom)
+      return { el: c, day: c.dataset.day, part: c.dataset.part, block: true };
+  }
   if (calV === "month") {
     for (const c of document.querySelectorAll(".cd[data-k]")) {
       const r = c.getBoundingClientRect();
@@ -311,7 +317,7 @@ function colAt(x, y) {
 }
 function dragStart(e) {
   if ((calV !== "week" && calV !== "month") || e.button > 0) return;
-  if (e.target.closest(".wk-chk")) return;
+  if (e.target.closest(".wk-chk") || e.target.closest('[data-a="gcpick"]')) return;
   const src = e.target.closest(".wk-ev,.wk-chip,.wk-tc,.mc,.gc-chip");
   if (!src) return;
   const o = findTask(src.dataset.sid, src.dataset.tid);
@@ -432,6 +438,12 @@ function dragUpdate() {
     t.el.appendChild(d.pv);
     return;
   }
+  if (t.block) {
+    t.el.classList.add("drop");
+    d.tgt = { day: t.day, part: t.part };
+    d.ok = true;
+    return;
+  }
   if (t.month && t.day === d.o.x.date) return;
   if (t.allday) {
     t.el.classList.add("drop");
@@ -479,10 +491,17 @@ function dragEnd(e) {
   const x = d.o.x;
   if (d.rs) {
     x.dur = d.tgt.dur;
+  } else if (d.tgt.part) {
+    /* bloco do dia: muda dia+período, preserva horário */
+    if (window.CE_BLOCOS) CE_BLOCOS.moveToPart(x, d.tgt.day, d.tgt.part);
+    else { x.date = d.tgt.day; x.part = d.tgt.part; }
   } else {
     x.date = d.tgt.day;
     x.time = d.tgt.time;
     if (!x.time && x.dur) delete x.dur;
+    /* arrastar p/ dia/horário na grade manda no horário: limpa o
+       período explícito p/ o bloco acompanhar o novo horário */
+    if (x.part) delete x.part;
   }
   save();
   calSel = x.date || calSel;
@@ -490,9 +509,11 @@ function dragEnd(e) {
   toast(
     d.rs
       ? "Duração: " + hh(x.dur)
-      : x.time
-        ? `Movida para ${br(x.date)} às ${x.time}`
-        : `Movida para ${br(x.date)} (sem horário)`,
+      : d.tgt.part
+        ? `Movida para ${br(x.date)} · ${window.CE_BLOCOS ? CE_BLOCOS.labelOf(x.part) : x.part}`
+        : x.time
+          ? `Movida para ${br(x.date)} às ${x.time}`
+          : `Movida para ${br(x.date)} (sem horário)`,
   );
 }
 document.addEventListener("pointerdown", dragStart);

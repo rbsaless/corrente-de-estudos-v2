@@ -735,3 +735,81 @@ body.gc-full #cal {
   --gc-late: #f28b82;
   color-scheme: dark;
 }
+/* ===== Dia em blocos (embaixo do calendário) =====
+   Sem horário · Manhã · Tarde · Noite · Madrugada */
+.gc-blocks {
+  /* A faixa fica fora do .gc, então redefine as variáveis a partir do tema
+     geral (--surface, --ink...), igual ao .gc, para acompanhar claro/escuro. */
+  --gc-bg: var(--surface);
+  --gc-surf: color-mix(in srgb, var(--surface) 94%, var(--ink));
+  --gc-bd: var(--line);
+  --gc-tx: var(--ink);
+  --gc-mut: var(--muted);
+  --gc-acc: var(--cal-acc, light-dark(#1a73e8, #8ab4f8));
+  margin-top: 12px;
+  background: var(--gc-bg);
+  color: var(--gc-tx);
+  border: 1px solid var(--gc-bd);
+  border-radius: 16px;
+  padding: 14px;
+}
+/* Estilo "padrão" (preto original): mesma paleta do calendário clássico */
+:root[data-cal="classic"] .gc-blocks {
+  --gc-bg: #131314;
+  --gc-surf: #1e1f20;
+  --gc-bd: #333537;
+  --gc-tx: #e3e3e3;
+  --gc-mut: #9aa0a6;
+  --gc-acc: var(--cal-acc, #8ab4f8);
+  color-scheme: dark;
+}
+.gc-bt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px; }
+.gc-bt h3 { margin: 0; font-size: 1.05rem; text-transform: capitalize; }
+.gc-bt span { color: var(--gc-mut); font-size: .82rem; }
+.gc-bgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.gc-block {
+  border: 1px solid var(--gc-bd);
+  border-radius: 12px;
+  padding: 10px;
+  min-height: 120px;
+  background: var(--gc-surf);
+}
+.gc-block.drop {
+  border-color: var(--gc-acc);
+  background: color-mix(in srgb, var(--gc-acc) 16%, transparent);
+}
+.gc-block.picking { border-style: dashed; }
+.gc-bh { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+.gc-bh b { font-size: .9rem; }
+.gc-bh span { color: var(--gc-mut); font-size: .72rem; white-space: nowrap; }
+.gc-bl { display: flex; flex-direction: column; gap: 6px; }
+.gc-be { color: var(--gc-mut); font-size: .8rem; margin: 4px 0; }
+.gc-bchip {
+  position: relative;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: 7px 30px 7px 9px;
+  border-radius: 9px;
+  font-size: .85rem;
+  line-height: 1.25;
+  white-space: normal;
+  overflow: visible;
+}
+.gc-bchip small { display: block; opacity: .75; font-size: .7rem; margin-top: 2px; }
+.gc-bchip.picked { outline: 2px solid var(--gc-acc); outline-offset: 1px; }
+.gc-pick {
+  position: absolute; top: 4px; right: 4px;
+  width: 24px; height: 24px;
+  border: none; border-radius: 7px;
+  background: rgba(0,0,0,.18); color: inherit;
+  cursor: pointer; font-size: .8rem; line-height: 1;
+}
+@media (max-width: 1100px) {
+  .gc-bgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .gc-bgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gc-block { min-height: 96px; }
+}
