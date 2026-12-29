@@ -3,17 +3,9 @@
    Nível de dificuldade (S.dif.lv) é SEMPRE igual ao nível atual (sobe e cai junto, sem atraso). O piso novo vale a partir de amanhã
    (histórico por data). Efeitos (por faixa de 5 níveis): mínimo da streak, lazer (sobe com o nível: ×1 até ×2), ociosidade, preços. */
 (() => {
-  const minF0 = (n) =>
-    Math.round(
-      (60 + 540 * Math.pow((Math.max(1, Math.min(100, n)) - 1) / 99, 1.05)) / 5,
-    ) * 5; /* min/dia: nível 1=60, 100=600 */
-  /* Faixas de 5 níveis: dentro de cada bloco de 10, a 1ª metade usa o nível inicial do bloco e a 2ª metade usa o nível final (1–5→1, 6–10→10, 11–15→11, 16–20→20...) */
-  const rep = (n) => {
-    n = Math.max(1, Math.min(100, Math.round(+n) || 1));
-    const b = Math.floor((n - 1) / 10) * 10;
-    return (n - 1) % 10 < 5 ? b + 1 : b + 10;
-  };
-  const minF = (n) => minF0(rep(n));
+  /* Fórmula do mínimo/faixas mora em js/streak-queda.js (CE_QUEDA), fonte
+     única compartilhada com a regra de queda de nível e com os testes. */
+  const { rep, minF } = window.CE_QUEDA;
   const tt = () => {
     const l = (S.dif && S.dif.lv) || 1;
     return (rep(l) - 1) / 99;
@@ -212,14 +204,111 @@
     return r;
   };
 
+  /* ===== Streak com queda de nível (2026-12-28) =====
+     Fechamento do dia: abaixo do mínimo do nível, mas com pelo menos
+     60 min planejados, a streak conta (+3 Elos no fechamento normal) e o
+     nível cai de verdade para o topo da faixa estudada, com 0 XP dentro
+     dele, a partir do dia seguinte. Só vale para dias a partir da
+     ativação (S.stk.dnOn, gravada na primeira execução desta versão);
+     dias passados nunca são recalculados. Idempotente: a queda de cada
+     dia fica registrada em S.stk.dn[dia] e o ajuste de XP leva a marca
+     dn=dia, então fechar de novo (reabrir, outro aparelho) é no-op.
+     Congelamento/Day Off protegem sem contar e sem queda. */
+  function dnEnsureOn() {
+    const k = stkCfg();
+    if (!k.dn || typeof k.dn !== "object") k.dn = {};
+    if (!k.dnOn) {
+      k.dnOn = fmt(now());
+      save();
+    }
+    return k;
+  }
+  /* XP total como estava no fim do dia d (mesma conta do xpRun, até d). */
+  function xpAt(d) {
+    if (!S.xpStart) xpRun(); /* inicializa S.xpStart como o app já faz */
+    const start = S.xpStart;
+    let min = 0;
+    S.subjects.forEach((s) =>
+      Object.keys(s.days).forEach((k) => {
+        if (k >= start && k <= d) min += plOf(s, k);
+      }),
+    );
+    return Math.max(
+      0,
+      Math.floor(
+        (min * 100) / 60 + xbSum(start, d) + chAdj(start, d, 1) + chAdj(start, d, -1),
+      ),
+    );
+  }
+  function dnProcess() {
+    const k = dnEnsureOn(),
+      y = fmt(addD(now(), -1));
+    if (!k.last || k.last >= y) return;
+    const off = new Set(chCfg().off),
+      fz = new Set(k.fz);
+    for (
+      let d = fmt(addD(parse(k.last), 1));
+      d <= y;
+      d = fmt(addD(parse(d), 1))
+    ) {
+      const tot = stkTot(d),
+        cur = lvInfo(xpAt(d)).n,
+        plan = window.CE_QUEDA.planDay({
+          tot,
+          min: stkMin(d),
+          cur,
+          prot: off.has(d) || fz.has(d),
+          already: !!k.dn[d],
+          active: d >= k.dnOn,
+        });
+      if (plan.action !== "count-drop") continue;
+      const dest = plan.dest,
+        target = window.CE_QUEDA.xpForLevelStart(dest, XPC),
+        adj = target - xpAt(d),
+        next = fmt(addD(parse(d), 1));
+      k.dn[d] = { from: cur, to: dest, tot: Math.round(tot), min: stkMin(d) };
+      if (adj !== 0 && !chCfg().adj.some((x) => x.dn === d))
+        chCfg().adj.push({ d: next, v: adj, dn: d });
+      /* Dificuldade acompanha o novo nível a partir do dia seguinte. */
+      const dif = difInit();
+      dif.lv = dif.tg = dest;
+      /* Remove registros futuros (ex.: piso de amanhã gravado antes do
+         fechamento com o nível antigo): vale o nível novo daqui em diante. */
+      dif.h = dif.h.filter((x) => x.from < next);
+      dif.h.push({ from: next, lv: dest });
+      dif.h.sort((a, b) => (a.from < b.from ? -1 : 1));
+      toast(
+        "📉 " +
+          br(d) +
+          ": " +
+          Math.round(tot) +
+          " min mantiveram a streak, mas o nível caiu de " +
+          cur +
+          " para " +
+          dest +
+          " (0 XP no nível).",
+      );
+    }
+  }
+  const _ssDn = stkSettle;
+  stkSettle = function () {
+    try {
+      dnProcess();
+    } catch (e) {
+      console.error("Queda de nível:", e);
+    }
+    return _ssDn.apply(this, arguments);
+  };
+
   const _r = render;
   render = function () {
     try {
+      dnEnsureOn();
       difUpdate();
     } catch (e) {
       console.error("Dificuldade:", e);
     }
     return _r.apply(this, arguments);
   };
-  window.__dif = { minF, rep, floorAt, MUL, difUpdate, cstInfo };
+  window.__dif = { minF, rep, floorAt, MUL, difUpdate, cstInfo, dnProcess, xpAt };
 })();

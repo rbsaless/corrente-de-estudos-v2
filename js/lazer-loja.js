@@ -1368,7 +1368,9 @@ function stkRetro(days, apply, tot) {
   if (!hit) return null;
   const off = new Set(chCfg().off),
     fz = new Set(k.fz),
-    sk = hit > k.zeroAt && (stkQ(hit) || off.has(hit) || fz.has(hit)),
+    sk =
+      hit > k.zeroAt &&
+      (stkQ(hit) || off.has(hit) || fz.has(hit) || !!k.dn[hit]),
     frz = sk && k.tok > 0,
     bal = lzBal() - (apply ? 0 : tot || 0),
     info = {
@@ -1520,6 +1522,9 @@ function stkCfg() {
   k.lw = +k.lw || 0;
   k.fz = Array.isArray(k.fz) ? k.fz : [];
   k.sv = Array.isArray(k.sv) ? k.sv : [];
+  /* Dias fechados com queda de nível (streak contou abaixo do mínimo):
+     registro por data, ver js/nivel-dificuldade.js / js/streak-queda.js. */
+  k.dn = k.dn && typeof k.dn === "object" ? k.dn : {};
   k.bal = k.bal || {};
   k.elw = k.elw && typeof k.elw === "object" ? k.elw : {};
   k.zeroAt = k.zeroAt || "";
@@ -1544,6 +1549,10 @@ function stkSets() {
       if (d > k.zeroAt && stkQ(d)) std.add(d);
     }),
   );
+  /* Dia com queda de nível conta na streak como dia cumprido. */
+  Object.keys(k.dn).forEach((d) => {
+    if (d > k.zeroAt) std.add(d);
+  });
   const days = new Set(std);
   chCfg()
     .off.concat(k.fz)
@@ -1624,14 +1633,15 @@ function stkSettle() {
   if (k.last >= y) return;
   const off = new Set(chCfg().off),
     fz = new Set(k.fz),
-    ok = (d) => d > k.zeroAt && (stkQ(d) || off.has(d) || fz.has(d));
+    ok = (d) =>
+      d > k.zeroAt && (stkQ(d) || off.has(d) || fz.has(d) || !!k.dn[d]);
   for (
     let d = fmt(addD(parse(k.last), 1));
     d <= y;
     d = fmt(addD(parse(d), 1))
   ) {
     const pv = fmt(addD(parse(d), -1));
-    if (d >= k.since && stkQ(d)) elosAdd(3);
+    if (d >= k.since && (stkQ(d) || k.dn[d])) elosAdd(3);
     if (!ok(d) && ok(pv) && k.tok > 0) {
       k.tok--;
       k.fz.push(d);

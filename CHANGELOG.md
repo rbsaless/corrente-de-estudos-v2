@@ -1,5 +1,19 @@
 # Changelog
 
+## Streak com queda de nível (2026-12-28)
+
+- Nova regra de fechamento do dia, aprovada pelo Rômulo: abaixo do mínimo
+  do nível atual, mas com pelo menos 60 min planejados (mínimo do nível 1),
+  a streak conta (+3 Elos) e o nível cai de verdade para o topo da faixa
+  estudada, com 0 XP dentro dele, a partir do dia seguinte (ex.: nível 16
+  com 61 min cai para o nível 5; com 115 min, para o nível 15). Abaixo de
+  60 min, a streak quebra como antes, salvo Congelamento/Day Off, que
+  protegem sem contar e sem queda. Só vale para dias a partir da ativação
+  (`S.stk.dnOn`, gravada na primeira execução desta versão); dias passados
+  não são recalculados. Fechamento idempotente por registro em `S.stk.dn`.
+  Lógica pura em `js/streak-queda.js`, testes em `tests/streak-queda.test.js`,
+  regra explicada na tela interna "Como funciona".
+
 ## v2 (não publicada)
 
 Evolução incremental da versão anterior, preservando visual e

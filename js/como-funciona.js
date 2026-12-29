@@ -47,6 +47,7 @@
         "🔥 Streak e mínimo do dia",
         U([
           "O dia conta na <b>streak geral</b> quando o estudo planejado de todas as matérias soma pelo menos o mínimo do dia. O mínimo padrão é 30 min e o do seu nível pode ser maior.",
+          "<b>Dia fraco não quebra a streak, mas derruba o nível:</b> se você estudar pelo menos 60 min (o mínimo do nível 1), mas ficar abaixo do mínimo do seu nível, a streak conta mesmo assim (+3 Elos) e, no fechamento do dia, você cai de nível de verdade para a faixa do tanto que estudou, com 0 XP dentro desse nível, valendo a partir do dia seguinte. Exemplo: nível 16 (mínimo de 155 min) estudando 61 min cai para o nível 5; estudando 115 min, cai para o nível 15. Abaixo de 60 min, a streak quebra como antes, salvo Congelamento ou Day Off, que protegem sem contar o dia e sem queda de nível. A regra vale só para dias futuros, a partir da ativação; dias passados não mudam.",
           "Cada matéria também tem a própria streak (qualquer dia com estudo naquela matéria).",
           "Você pode <b>aumentar</b> o mínimo de graça (vale a partir de hoje). <b>Diminuir</b> exige o item “Reduzir mínimo” da Loja, e nunca fica abaixo do mínimo do seu nível.",
           "<b>Day Off</b> (máx. 1 guardado) e <b>Congelamento</b> protegem um dia sem estudo. O Congelamento é usado automaticamente.",
