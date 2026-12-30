@@ -200,22 +200,15 @@
   function tasksPanel(t) {
     const A = S.subjects.filter((s) => !s.arch);
     if (TF !== "all" && !A.some((s) => s.id === TF)) TF = "all";
-    const seenRec = new Set();
+    /* Painel direito igual à aba Tarefas: todas as ocorrências
+       recorrentes no alcance de allTasksV(), sem cortar na próxima. */
     const all = allTasksV()
       .filter((o) => !o.s.arch && (TF === "all" || o.s.id === TF))
       .sort(
         (a, b) =>
           (a.x.date || "9999").localeCompare(b.x.date || "9999") ||
           (a.x.time || "99").localeCompare(b.x.time || "99"),
-      )
-      .filter((o) => {
-        /* recorrente no painel: só a próxima ocorrência aberta */
-        if (!o.x.recOcc || o.x.done) return true;
-        const k = o.s.id + "|" + o.x.id;
-        if (seenRec.has(k)) return false;
-        seenRec.add(k);
-        return true;
-      }),
+      ),
       cmp = (a, b) =>
         (a.x.date || "9999").localeCompare(b.x.date || "9999") ||
         (a.x.time || "99").localeCompare(b.x.time || "99") ||

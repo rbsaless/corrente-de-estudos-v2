@@ -143,4 +143,84 @@ test("apagar todas as próximas encerra a série dali em diante", () => {
   assert.strictEqual(R.deleteFuture(y, "2027-01-10"), "remove");
 });
 
+/* ---------- painel direito do Calendário: todas as recorrentes ---------- */
+test("painel direito mostra todas as ocorrências, igual à aba Tarefas", () => {
+  const vm = require("node:vm");
+  const src = fs.readFileSync(
+    path.join(__dirname, "../js/calendario-gcal.js"), "utf8");
+  assert.doesNotMatch(src, /seenRec|só a próxima ocorrência aberta/);
+
+  const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
+  const occ = (date, done) => ({
+    s: subj,
+    x: {
+      id: "ramon", name: "Study Ramon Task", date, time: "",
+      done: !!done, doneAt: done ? date : "", recOcc: date,
+    },
+  });
+  const comum = {
+    s: subj,
+    x: { id: "comum", name: "Tarefa comum", date: "2026-12-31", time: "", done: false },
+  };
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const parse = (k) => new Date(k + "T12:00:00Z");
+  const addD = (d, n) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; };
+  const renderPanel = (items) => {
+    const el = { innerHTML: "", querySelector: () => null };
+    const sandbox = {
+      console, setTimeout, clearTimeout,
+      localStorage: { getItem: () => null, setItem: () => {} },
+      requestAnimationFrame: () => {},
+      document: {
+        body: { classList: { toggle: () => {} } },
+        addEventListener: () => {},
+        querySelector: () => el,
+      },
+      $: () => el,
+      S: { subjects: [subj] },
+      allTasksV: () => items,
+      MESES: ["janeiro","fevereiro","março","abril","maio","junho","julho",
+        "agosto","setembro","outubro","novembro","dezembro"],
+      DIAS: ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"],
+      fmt, parse, addD,
+      monday: (d) => addD(d, -((d.getUTCDay() + 6) % 7)),
+      diff: (a, b) => Math.round((parse(b) - parse(a)) / 864e5),
+      now: () => parse("2026-12-30"),
+      esc: (t) => String(t),
+      xn: (x) => x.name,
+      br: (k) => k,
+      pl: (n) => (n === 1 ? "" : "s"),
+      allTot: () => 0,
+      revN: () => 0,
+      dayTop: () => "",
+      dayStudy: () => "",
+      curPage: "relatorio", rTab: "cal",
+      calM: "2026-12", calSel: "2026-12-30", calV: "month",
+      calW: "2026-12-28", wkScroll: null,
+    };
+    sandbox.window = sandbox;
+    sandbox.window.innerWidth = 1400;
+    sandbox.window.scrollY = 0;
+    sandbox.window.addEventListener = () => {};
+    vm.runInNewContext(src, sandbox);
+    sandbox.window.renderCal();
+    const panel = el.innerHTML.split("gc-tasks")[1] || "";
+    return panel;
+  };
+  const count = (html, text) => html.split(text).length - 1;
+
+  /* aberta hoje + aberta amanhã: as duas aparecem, mais a comum */
+  let panel = renderPanel([occ("2026-12-30"), occ("2026-12-31"), comum]);
+  assert.strictEqual(count(panel, "Study Ramon Task"), 2);
+  assert.strictEqual(count(panel, "Tarefa comum"), 1);
+  assert.match(panel, /data-rec='2026-12-30'/);
+  assert.match(panel, /data-rec='2026-12-31'/);
+
+  /* concluída hoje não esconde a aberta de amanhã */
+  panel = renderPanel([occ("2026-12-30", true), occ("2026-12-31"), comum]);
+  assert.strictEqual(count(panel, "Study Ramon Task"), 2);
+  assert.match(panel, /data-rec='2026-12-31'/);
+  assert.strictEqual(count(panel, "Tarefa comum"), 1);
+});
+
 console.log(`\n${passed} testes passaram`);

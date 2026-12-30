@@ -1,5 +1,13 @@
 # Changelog
 
+## Painel direito do Calendário mostra todas as recorrentes (2026-12-30)
+
+- A lista de tarefas à direita do Calendário não corta mais cada
+  série recorrente na próxima ocorrência aberta: mostra todas as
+  ocorrências no mesmo alcance da aba ✅ Tarefas. Concluir/editar
+  continua valendo só para aquela ocorrência.
+- Teste sintético do painel em `tests/recorrentes-semana.test.js`.
+
 ## Arquivamento de matérias volta a salvar no banco (2026-12-30)
 
 - Correção: ao enviar ao banco, vai o estado completo. A cópia
