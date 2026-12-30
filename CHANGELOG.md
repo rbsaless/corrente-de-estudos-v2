@@ -1,5 +1,18 @@
 # Changelog
 
+## Arquivamento de matérias volta a salvar no banco (2026-12-30)
+
+- Correção: ao enviar ao banco, vai o estado completo. A cópia
+  canônica agora parte da serialização completa (respeitando
+  `toJSON`), então o campo de matéria arquivada não some mais do
+  hash nem do snapshot enviado; arquivar/desarquivar agenda a
+  sincronização e sobrevive a atualizar a página/pull do banco.
+  Campos futuros/desconhecidos também atravessam a ida e a volta;
+  só ficam de fora as exclusões intencionais (`_imgs`, `_v2`,
+  `idl.last`, `idl.aw`).
+- Teste de ida e volta completa com dados sintéticos em
+  `tests/v2-data.test.js`.
+
 ## Semana alinhada, cartão sólido e tarefas recorrentes (2026-12-29)
 
 - Grade semanal: lado a lado só com sobreposição real de horário.

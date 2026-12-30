@@ -122,7 +122,20 @@
         "invalid-state",
         "Arquivo inválido: não encontrei a lista de matérias (subjects) deste app."
       );
-    var state = sanitize(input);
+    /* Serialização completa primeiro, igual à gravação no aparelho:
+       respeita toJSON de módulos (ex.: Faculdade expõe `arch` só no
+       toJSON, com enumerable:false). Sem isto, sanitize() copiava só
+       Object.keys e o arquivamento sumia do hash e do envio ao banco.
+       Depois da serialização, sanitize/normalize continuam removendo
+       apenas chaves perigosas e ajustando estruturas conhecidas;
+       campos futuros/desconhecidos atravessam a ida e a volta. */
+    var serialized;
+    try {
+      serialized = JSON.parse(JSON.stringify(input));
+    } catch (e) {
+      throw fail("invalid-state", "Estado inválido: não foi possível serializar os dados.");
+    }
+    var state = sanitize(serialized);
     var usedSubjects = {};
     var warnings = [];
     state.subjects = state.subjects

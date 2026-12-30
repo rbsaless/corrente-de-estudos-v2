@@ -191,6 +191,79 @@ test("hash é estável e sensível a mudança", () => {
   assert.notStrictEqual(D.hashState(reordered), a);
 });
 
+test("ida e volta completa ao banco preserva arch, tarefa, Faculdade e campo futuro", () => {
+  // Simula js/faculdade.js: `arch` escondido (enumerable:false),
+  // exposto só pelo toJSON quando o arquivamento é manual.
+  function subjectWithHiddenArch(archived) {
+    const s = {
+      id: "s-arch",
+      name: "Matéria sintética",
+      color: "#6C5CE7",
+      days: { "2026-12-01": 45 },
+      sessions: [],
+      goals: [],
+      topics: [
+        { id: "t-arch", name: "Organizar estudo", done: false, date: "2027-01-06", est: 30 },
+      ],
+      campoFuturoMateria: { nivel: { detalhe: [1, "dois", true] } },
+    };
+    let manual = false;
+    let value = false;
+    Object.defineProperty(s, "arch", {
+      get() { return value; },
+      set(v) { value = !!v; manual = true; },
+      enumerable: false,
+      configurable: true,
+    });
+    Object.defineProperty(s, "toJSON", {
+      value() {
+        const o = Object.assign({}, this);
+        if (manual) o.arch = value;
+        else delete o.arch;
+        return o;
+      },
+      enumerable: false,
+      configurable: true,
+    });
+    s.arch = archived;
+    return s;
+  }
+  function stateWith(archived) {
+    return {
+      subjects: [subjectWithHiddenArch(archived)],
+      faculdade: { fim: "2027/2", mats: [{ id: "m1", sid: "s-arch", cur: false, foco: false }] },
+      campoFuturo: { aninhado: { lista: [{ x: 1 }, { y: [true, null, "z"] }] } },
+      _imgs: { img1: "data:image/png;base64,AAAA" },
+      _v2: { schema: 2 },
+      idl: { last: 123456, aw: 999, outro: "fica" },
+    };
+  }
+
+  const active = stateWith(false);
+  const archived = stateWith(true);
+  // Hash canônico enxerga arquivar/desarquivar (markDirty agenda sync).
+  assert.notStrictEqual(D.canonicalHash(archived), D.canonicalHash(active));
+
+  // Snapshot que vai ao banco contém tudo, exceto exclusões intencionais.
+  const snapshot = D.canonicalState(archived);
+  const snapshotJson = JSON.stringify(snapshot);
+  assert.strictEqual(snapshot.subjects[0].arch, true);
+  assert.match(snapshotJson, /"arch":true/);
+  assert.strictEqual(snapshot.subjects[0].topics[0].name, "Organizar estudo");
+  assert.deepStrictEqual(snapshot.faculdade.mats[0], { id: "m1", sid: "s-arch", cur: false, foco: false });
+  assert.deepStrictEqual(snapshot.campoFuturo, archived.campoFuturo);
+  assert.deepStrictEqual(snapshot.subjects[0].campoFuturoMateria, { nivel: { detalhe: [1, "dois", true] } });
+  assert.ok(!("_imgs" in snapshot));
+  assert.ok(!("_v2" in snapshot));
+  assert.deepStrictEqual(snapshot.idl, { outro: "fica" });
+
+  // Volta do banco: normalize do snapshot preserva o mesmo conteúdo.
+  const back = D.normalizeState(JSON.parse(snapshotJson)).state;
+  assert.strictEqual(back.subjects[0].arch, true);
+  assert.deepStrictEqual(back, snapshot);
+  assert.strictEqual(D.canonicalHash(back), D.canonicalHash(archived));
+});
+
 test("decisão de sincronização nunca sobrescreve em silêncio", () => {
   assert.strictEqual(
     D.decideSync({ localHash: "a", remoteHash: null, baseHash: null }).action,
