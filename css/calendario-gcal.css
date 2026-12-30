@@ -908,7 +908,7 @@ html.ce-tasks-only .wrap {
 }
 /* alvos de toque confortáveis no celular/tablet */
 #tasks-only .gc-ck { width: 24px; height: 24px; }
-#tasks-only .gc-tr { padding: 10px 6px; }
+#tasks-only .gc-tr { padding: 10px 6px; cursor: pointer; }
 #tasks-only .gc-add { padding: 12px; }
 /* login/sincronização: só o necessário sobre a lista */
 #tasks-only-sync { width: min(760px, 100%); margin: 0 auto; }

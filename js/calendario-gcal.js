@@ -589,6 +589,17 @@
         return;
       }
     }
+    /* Corrente Tasks: sem arrastar-e-soltar, o clique no corpo da
+       tarefa abre a edição (no painel normal quem abre é o pointerup
+       do drag em semana-historico.js). Checkbox continua só
+       concluindo/reabrindo. */
+    if (tasksOnly && !e.target.closest("button,select,a,input")) {
+      const row = e.target.closest(".gc-tr");
+      if (row && row.dataset.sid && row.dataset.tid) {
+        openTask(row.dataset.sid, row.dataset.tid, null, null, row.dataset.rec || null);
+        return;
+      }
+    }
     const b = e.target.closest("[data-a]");
     if (!b) return;
     const a = b.dataset.a;

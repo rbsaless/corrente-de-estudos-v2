@@ -1,5 +1,18 @@
 # Changelog
 
+## Corrente Tasks: clicar na tarefa abre a edição (2026-12-30)
+
+- Correção: no modo somente-tarefas (`?tasks=1`), clicar/tocar no
+  corpo de uma tarefa agora abre o mesmo editor da listinha do
+  Calendário, inclusive na ocorrência recorrente específica, com
+  salvar/cancelar pelo caminho existente. Antes o clique não abria
+  nada: no painel normal quem abre a edição é o soltar do
+  arrastar-e-soltar, que nesse modo fica desligado. A caixinha
+  continua só concluindo/reabrindo, sem abrir o editor.
+- Teste sintético de clique no corpo da linha em
+  `tests/recorrentes-semana.test.js`. Sem APK novo: fechar e abrir
+  o Corrente Tasks já pega a versão web nova.
+
 ## Modo Corrente Tasks (?tasks=1) (2026-12-30)
 
 - Novo modo somente-tarefas para o APK “Corrente Tasks”: abre só a

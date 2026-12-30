@@ -310,6 +310,39 @@ test("modo somente-tarefas: só painel, sem fechar, ações do fluxo existente",
     target: { closest: (sel) => (sel === "[data-a]" ? addBtn : null) },
   }));
   assert.deepStrictEqual(opened, [["", null, "2026-12-30"]]);
+
+  /* clicar no corpo da tarefa abre a edição daquela ocorrência */
+  const row31 = { dataset: { sid: "s1", tid: "ramon", rec: "2026-12-31" } };
+  listeners.click.forEach((fn) => fn({
+    target: {
+      closest: (sel) =>
+        sel === ".gc-tr" ? row31 : null,
+    },
+  }));
+  assert.deepStrictEqual(opened[1], ["s1", "ramon", null, null, "2026-12-31"]);
+
+  /* tarefa comum também abre a edição ao clicar no corpo */
+  const rowComum = { dataset: { sid: "s2", tid: "k1" } };
+  listeners.click.forEach((fn) => fn({
+    target: {
+      closest: (sel) => (sel === ".gc-tr" ? rowComum : null),
+    },
+  }));
+  assert.deepStrictEqual(opened[2], ["s2", "k1", null, null, null]);
+
+  /* checkbox não abre edição (só conclui/reabre pelo fluxo ctog) */
+  const antes = opened.length;
+  listeners.click.forEach((fn) => fn({
+    target: {
+      closest: (sel) =>
+        sel === "button,select,a,input"
+          ? { dataset: { a: "ctog" } }
+          : sel === ".gc-tr"
+            ? row31
+            : null,
+    },
+  }));
+  assert.strictEqual(opened.length, antes);
 });
 
 console.log(`\n${passed} testes passaram`);
