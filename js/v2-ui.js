@@ -11,6 +11,7 @@
    Nenhum dado do usuário é inserido com innerHTML aqui: só textContent. */
 (function () {
   "use strict";
+  var tasksOnly = !!window.CE_TASKS_ONLY;
   var D = window.CE_V2_DATA;
   var CLOUD = window.CE_V2_CLOUD;
   var BACKUP = window.CE_V2_BACKUP;
@@ -1503,9 +1504,19 @@
     /* Lista de cópias carrega sozinha uma vez por usuário logado;
        falha (ex.: tabela ainda não criada) não fica repetindo. */
     if (backupsBox) loadBackups(false);
+    if (tasksOnly) {
+      /* Corrente Tasks: login/conflito aparecem sobre a listinha só
+         quando precisam de ação; logado e sem conflito, some. */
+      var hasSession =
+        !!sessionInfo ||
+        !!(CLOUD && CLOUD.getSession && CLOUD.getSession());
+      panel.hidden = hasSession && !pendingConflict;
+    }
   }
   function buildPanel() {
-    var host = document.getElementById("pg-config");
+    var host = tasksOnly
+      ? document.getElementById("tasks-only-sync")
+      : document.getElementById("pg-config");
     if (!host || document.getElementById("ce-v2-panel")) return;
     panel = el("section", null, "cg-card ce-v2-panel");
     panel.id = "ce-v2-panel";
@@ -1726,7 +1737,7 @@
     });
 
     var cfg = document.getElementById("cfg");
-    if (cfg && cfg.parentNode === host) cfg.after(panel);
+    if (!tasksOnly && cfg && cfg.parentNode === host) cfg.after(panel);
     else host.appendChild(panel);
     refreshPanel();
   }

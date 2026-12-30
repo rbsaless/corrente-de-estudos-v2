@@ -828,3 +828,98 @@ body.gc-full #cal {
 /* recorrência: dias da semana no diálogo da tarefa */
 .td-days { flex-wrap: wrap; }
 .td-days .tq { min-width: 44px; }
+
+/* ===== Corrente Tasks (?tasks=1): só a listinha da direita ===== */
+html.ce-tasks-only body {
+  padding: 0 !important;
+  margin: 0;
+  overflow: hidden;
+}
+html.ce-tasks-only #side,
+html.ce-tasks-only #sd-toggle,
+html.ce-tasks-only #sd-ov,
+html.ce-tasks-only .wrap {
+  display: none !important;
+}
+#tasks-only {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg, Canvas);
+  color: var(--ink, CanvasText);
+}
+#tasks-only[hidden] { display: none; }
+#tasks-only-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+#tasks-only .gc-tasks {
+  --gc-bg: var(--surface);
+  --gc-surf: color-mix(in srgb, var(--surface) 94%, var(--ink));
+  --gc-surf2: var(--track);
+  --gc-hov: color-mix(in srgb, var(--ink) 9%, transparent);
+  --gc-bd: var(--line);
+  --gc-tx: var(--ink);
+  --gc-mut: var(--muted);
+  --gc-acc: var(--cal-acc, light-dark(#1a73e8, #8ab4f8));
+  --gc-acc-tx: var(--cal-acc-tx, light-dark(#fff, #041e49));
+  --gc-late: light-dark(#d93025, #f28b82);
+  width: 100%;
+  height: 100%;
+  border-left: none;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+:root[data-cal="classic"] #tasks-only .gc-tasks {
+  --gc-bg: #131314;
+  --gc-surf: #1e1f20;
+  --gc-surf2: #282a2c;
+  --gc-hov: rgba(255, 255, 255, 0.08);
+  --gc-bd: #333537;
+  --gc-tx: #e3e3e3;
+  --gc-mut: #9aa0a6;
+  --gc-acc: var(--cal-acc, #8ab4f8);
+  --gc-acc-tx: var(--cal-acc-tx, #041e49);
+  --gc-late: #f28b82;
+  color-scheme: dark;
+}
+#tasks-only .gc-tasks svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  display: block;
+  flex-shrink: 0;
+}
+#tasks-only .gc-tasks button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+#tasks-only .gc-th {
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+}
+#tasks-only .gc-tl {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  -webkit-overflow-scrolling: touch;
+}
+/* alvos de toque confortáveis no celular/tablet */
+#tasks-only .gc-ck { width: 24px; height: 24px; }
+#tasks-only .gc-tr { padding: 10px 6px; }
+#tasks-only .gc-add { padding: 12px; }
+/* login/sincronização: só o necessário sobre a lista */
+#tasks-only-sync { width: min(760px, 100%); margin: 0 auto; }
+#tasks-only-sync #ce-v2-panel {
+  margin: 10px 12px 0;
+  padding: 12px 14px;
+}
+#tasks-only-sync #ce-v2-panel[hidden] { display: none; }
+#tasks-only-sync #ce-v2-panel > h2,
+#tasks-only-sync #ce-v2-panel > p,
+#tasks-only-sync #ce-v2-panel > .cg-row:not(.ce-v2-login),
+#tasks-only-sync #ce-v2-panel .ce-v2-backups {
+  display: none !important;
+}

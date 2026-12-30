@@ -21,6 +21,12 @@
     lastView = "",
     pick = null, /* tarefa escolhida p/ mover tocando (tablet) */
     early = 420; /* minuto inicial do scroll semanal */
+  const tasksOnly = !!(
+    window.CE_TASKS_ONLY ||
+    (window.location &&
+      new URLSearchParams(window.location.search || "").get("tasks") === "1")
+  );
+  if (tasksOnly) window.CE_TASKS_ONLY = true;
   side = side === null ? window.innerWidth >= 900 : side === "1";
   tasks = tasks === null ? window.innerWidth >= 1100 : tasks === "1";
 
@@ -241,7 +247,7 @@
       : "";
     return `<aside class='gc-tasks' aria-label='Tarefas'>
  <div class='gc-th'><div><span class='gc-tl2'>TAREFAS</span><label class='gc-sel'><select id='gc-tf' aria-label='Filtrar por matéria'><option value='all'>Todas as matérias</option>${A.map((s) => `<option value='${s.id}'${s.id === TF ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class='gc-car'>${I.caret}</span></label></div>
- <button type='button' class='gc-ib sm' data-a='gctasks' aria-label='Fechar tarefas'>${I.close}</button></div>
+ ${tasksOnly ? "" : `<button type='button' class='gc-ib sm' data-a='gctasks' aria-label='Fechar tarefas'>${I.close}</button>`}</div>
  <button type='button' class='gc-add' data-a='gcadd'>${I.addTask}<span>Adicionar uma tarefa</span></button>
  <div class='gc-tl'>${list}${doneSec}</div></aside>`;
   }
@@ -410,9 +416,25 @@
 
   /* ---------- montagem ---------- */
   function renderCal() {
+    const t = fmt(now());
+    if (tasksOnly) {
+      /* Corrente Tasks (?tasks=1): só a listinha da direita, em tela
+         cheia, com o mesmo tasksPanel() e a mesma sincronização. */
+      if (!calSel) calSel = t;
+      const host = $("#tasks-only"),
+        slot = $("#tasks-only-panel");
+      if (!host || !slot) return;
+      host.hidden = false;
+      document.body.classList.add("ce-tasks-only");
+      const oldTl = slot.querySelector(".gc-tl"),
+        keepT = oldTl ? oldTl.scrollTop : 0;
+      slot.innerHTML = tasksPanel(t);
+      const tl = slot.querySelector(".gc-tl");
+      if (tl) tl.scrollTop = keepT;
+      return;
+    }
     const el = $("#cal");
     if (!el) return;
-    const t = fmt(now());
     if (!calSel) calSel = t;
     if (!calM) calM = t.slice(0, 7);
     if (!calW) calW = fmt(monday(parse(calSel)));
@@ -610,7 +632,7 @@
       }
       openTask("", null, calSel);
     } else if (a === "gcadd") {
-      openTask("", null, calSel);
+      openTask("", null, calSel || fmt(now()));
     } else if (a === "gcmore") {
       openPop(b);
     } else if (a === "gcpopx") {

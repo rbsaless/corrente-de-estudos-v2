@@ -1,5 +1,15 @@
 # Changelog
 
+## Modo Corrente Tasks (?tasks=1) (2026-12-30)
+
+- Novo modo somente-tarefas para o APK “Corrente Tasks”: abre só a
+  listinha de tarefas da direita do Calendário, em tela cheia, com
+  filtro por matéria, adicionar, concluir/reabrir e editar por
+  ocorrência, todas as recorrentes e a mesma sincronização/login do
+  Corrente. Sem botão de fechar para o app completo; login e
+  conflito aparecem sobre a lista só quando precisam de ação.
+- Teste sintético do modo em `tests/recorrentes-semana.test.js`.
+
 ## Painel direito do Calendário mostra todas as recorrentes (2026-12-30)
 
 - A lista de tarefas à direita do Calendário não corta mais cada

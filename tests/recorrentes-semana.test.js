@@ -223,4 +223,93 @@ test("painel direito mostra todas as ocorrências, igual à aba Tarefas", () => 
   assert.strictEqual(count(panel, "Tarefa comum"), 1);
 });
 
+
+/* ---------- Corrente Tasks (?tasks=1): só a listinha ---------- */
+test("modo somente-tarefas: só painel, sem fechar, ações do fluxo existente", () => {
+  const vm = require("node:vm");
+  const src = fs.readFileSync(
+    path.join(__dirname, "../js/calendario-gcal.js"), "utf8");
+  const index = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  assert.match(index, /id="tasks-only"/);
+  assert.match(index, /CE_TASKS_ONLY/);
+  assert.match(css, /html\.ce-tasks-only \.wrap/);
+  assert.match(css, /#tasks-only \.gc-tasks/);
+
+  const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
+  const subj2 = { id: "s2", name: "Korean", color: "#00b894", days: {} };
+  const items = [
+    { s: subj, x: { id: "ramon", name: "Study Ramon Task", date: "2026-12-30", time: "", done: false, recOcc: "2026-12-30" } },
+    { s: subj, x: { id: "ramon", name: "Study Ramon Task", date: "2026-12-31", time: "", done: false, recOcc: "2026-12-31" } },
+    { s: subj2, x: { id: "k1", name: "Korea Class", date: "2026-12-30", time: "", done: false } },
+  ];
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const parse = (k) => new Date(k + "T12:00:00Z");
+  const addD = (d, n) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; };
+  const host = { hidden: true, innerHTML: "", querySelector: () => null };
+  const slot = { innerHTML: "", querySelector: () => null };
+  const listeners = {};
+  const opened = [];
+  const sandbox = {
+    console, setTimeout, clearTimeout, URLSearchParams,
+    localStorage: { getItem: () => null, setItem: () => {} },
+    requestAnimationFrame: () => {},
+    document: {
+      body: { classList: { toggle: () => {}, add: () => {} } },
+      addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    },
+    $: (sel) => (sel === "#tasks-only" ? host : sel === "#tasks-only-panel" ? slot : null),
+    S: { subjects: [subj, subj2] },
+    allTasksV: () => items,
+    MESES: ["janeiro","fevereiro","março","abril","maio","junho","julho",
+      "agosto","setembro","outubro","novembro","dezembro"],
+    DIAS: ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"],
+    fmt, parse, addD,
+    monday: (d) => addD(d, -((d.getUTCDay() + 6) % 7)),
+    diff: (a, b) => Math.round((parse(b) - parse(a)) / 864e5),
+    now: () => parse("2026-12-30"),
+    esc: (t) => String(t),
+    xn: (x) => x.name,
+    br: (k) => k,
+    pl: (n) => (n === 1 ? "" : "s"),
+    allTot: () => 0, revN: () => 0,
+    dayTop: () => { throw new Error("sem calendário no modo tasks"); },
+    dayStudy: () => { throw new Error("sem calendário no modo tasks"); },
+    openTask: (...args) => opened.push(args),
+    curPage: "", rTab: "",
+    calM: null, calSel: null, calV: "month", calW: null, wkScroll: null,
+  };
+  sandbox.window = sandbox;
+  sandbox.window.innerWidth = 412;
+  sandbox.window.scrollY = 0;
+  sandbox.window.location = { search: "?tasks=1" };
+  sandbox.window.addEventListener = () => {};
+  vm.runInNewContext(src, sandbox);
+  assert.strictEqual(sandbox.window.CE_TASKS_ONLY, true);
+  sandbox.window.renderCal();
+  assert.strictEqual(host.hidden, false);
+  const html = slot.innerHTML;
+  assert.match(html, /TAREFAS/);
+  assert.match(html, /Adicionar uma tarefa/);
+  assert.doesNotMatch(html, /Fechar tarefas|gc-main|gc-side|Agenda/);
+  assert.strictEqual(html.split("Study Ramon Task").length - 1, 2);
+  assert.match(html, /data-a='ctog'[^>]*data-rec='2026-12-31'/);
+  assert.match(html, /id='gc-tf'/);
+
+  /* filtro por matéria usa o mesmo renderCal do painel */
+  listeners.change.forEach((fn) => fn({ target: { id: "gc-tf", value: "s2" } }));
+  assert.match(slot.innerHTML, /Korea Class/);
+  assert.doesNotMatch(slot.innerHTML, /Study Ramon Task/);
+  listeners.change.forEach((fn) => fn({ target: { id: "gc-tf", value: "all" } }));
+  assert.match(slot.innerHTML, /Study Ramon Task/);
+
+  /* adicionar chama openTask existente com a data de hoje */
+  const addBtn = { dataset: { a: "gcadd" } };
+  listeners.click.forEach((fn) => fn({
+    target: { closest: (sel) => (sel === "[data-a]" ? addBtn : null) },
+  }));
+  assert.deepStrictEqual(opened, [["", null, "2026-12-30"]]);
+});
+
 console.log(`\n${passed} testes passaram`);

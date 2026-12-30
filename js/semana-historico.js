@@ -301,6 +301,7 @@ function colAt(x, y) {
   return null;
 }
 function dragStart(e) {
+  if (window.CE_TASKS_ONLY) return; /* Corrente Tasks: toque abre a edição */
   if ((calV !== "week" && calV !== "month") || e.button > 0) return;
   if (e.target.closest(".wk-chk") || e.target.closest('[data-a="gcpick"]')) return;
   const src = e.target.closest(".wk-ev,.wk-chip,.wk-tc,.mc,.gc-chip");

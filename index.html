@@ -14,13 +14,13 @@
 <link rel="stylesheet" href="css/planejador.css">
 <link rel="stylesheet" href="css/notas.css?v=3">
 <link rel="stylesheet" href="css/awards.css">
-<link rel="stylesheet" href="css/calendario-gcal.css?v=5">
+<link rel="stylesheet" href="css/calendario-gcal.css?v=6">
 <link rel="stylesheet" href="css/configuracoes.css">
 <link rel="stylesheet" href="css/temas.css">
 <link rel="stylesheet" href="css/fantasma-risco.css?v=1">
 <link rel="stylesheet" href="css/modo-prova.css?v=1">
 <link rel="stylesheet" href="css/responsive-v2.css?v=4">
-<script>try{var l=localStorage.getItem("ce_layout");if(l)document.documentElement.setAttribute("data-layout",l)}catch(e){}</script>
+<script>try{var l=localStorage.getItem("ce_layout");if(l)document.documentElement.setAttribute("data-layout",l)}catch(e){}try{if(new URLSearchParams(location.search).get("tasks")==="1"){document.documentElement.classList.add("ce-tasks-only");window.CE_TASKS_ONLY=true;document.title="Corrente Tasks"}}catch(e){}</script>
 <style id="layout-sidebar">
 :root{--sd-w:244px;--rail-w:64px;--sd-bd:color-mix(in srgb,currentColor 14%,transparent);--sd-bg:color-mix(in srgb,currentColor 5%,var(--bg,Canvas))}
 #side{position:fixed;z-index:50;display:flex;box-sizing:border-box;background:var(--sd-bg);backdrop-filter:blur(10px);scrollbar-width:thin}
@@ -258,6 +258,7 @@ html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .s
 </div>
 </div>
 
+<main id="tasks-only" hidden aria-label="Corrente Tasks"><div id="tasks-only-sync"></div><div id="tasks-only-panel"></div></main>
 <dialog id="dlg"><div class="dl" id="dlBody"></div></dialog>
 <dialog id="tdlg"><div class="dl" id="tdBody"></div></dialog>
 <dialog id="sdlg"><div class="dl" id="sBody"></div></dialog>
@@ -268,7 +269,7 @@ html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .s
 <script src="js/painel-render.js?v=10"></script>
 <script src="js/semana-layout.js?v=1"></script>
 <script src="js/recorrentes.js?v=1"></script>
-<script src="js/semana-historico.js?v=17"></script>
+<script src="js/semana-historico.js?v=18"></script>
 <script src="js/metas-provas.js?v=4"></script>
 <script src="js/corrente.js"></script>
 <script src="js/lazer-loja.js?v=15"></script>
@@ -301,7 +302,7 @@ html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .s
 <script src="js/lostaudio.js"></script>
 <script src="js/lumi-ia.js" defer></script>
 <script src="js/dia-blocos.js?v=2"></script>
-<script src="js/calendario-gcal.js?v=5"></script>
+<script src="js/calendario-gcal.js?v=6"></script>
 <script src="js/atalhos.js"></script>
 <script src="js/configuracoes.js"></script>
 <script src="js/bonus-extras.js?v=2"></script>
@@ -312,7 +313,7 @@ html[data-layout="original"] .tools .sd-g,html[data-layout="original"] .tools .s
 <script src="js/v2-config.js?v=3"></script>
 <script src="js/v2-cloud.js?v=17"></script>
 <script src="js/v2-backup.js?v=1"></script>
-<script src="js/v2-ui.js?v=18"></script>
+<script src="js/v2-ui.js?v=19"></script>
 <script>document.addEventListener("DOMContentLoaded",function(){try{render()}catch(e){console.error(e)}})</script>
 <script>
 (function(){
