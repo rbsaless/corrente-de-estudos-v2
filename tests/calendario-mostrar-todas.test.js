@@ -19,7 +19,7 @@ const index = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 function mount(stored, opts) {
   opts = opts || {};
   const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
-  const items = Array.from({ length: 11 }, (_, i) => ({
+  const items = opts.items || Array.from({ length: 11 }, (_, i) => ({
     s: subj,
     x: { id: "t" + i, name: "Tarefa " + i, date: "2026-12-30", time: "", done: false },
   }));
@@ -64,6 +64,7 @@ function mount(stored, opts) {
     calM: opts.calM || "2026-12", calSel: opts.calSel || "2026-12-30", calV: "month",
     calW: "2026-12-28", wkScroll: null,
   };
+  sandbox.CE_BLOCOS = require("../js/dia-blocos.js");
   sandbox.window = sandbox;
   sandbox.window.innerWidth = 1400;
   sandbox.window.scrollY = 0;
@@ -157,9 +158,46 @@ test("hoje do mês vizinho não fica apagado; vizinho comum continua", () => {
   assert.match(css, /\.gc-cell\.today \{ opacity: 1; \}/);
 });
 
+test("períodos (teste): dia sem período não mostra faixas, só as escondidas do arrastar", () => {
+  const { el } = mount({});
+  /* nenhuma faixa visível; cada dia tem o .gc-pdrop escondido c/ 4 alvos */
+  assert.doesNotMatch(el.innerHTML, /gc-pband(?! dropband)/);
+  assert.match(el.innerHTML, /gc-pdrop/);
+  assert.strictEqual((el.innerHTML.match(/gc-pband dropband/g) || []).length % 4, 0);
+  for (const p of ["madrugada", "manha", "tarde", "noite"])
+    assert.match(el.innerHTML, new RegExp("dropband' data-day='2026-12-30' data-part='" + p + "'"));
+  /* CSS: escondido até revelar no arrastar */
+  assert.match(css, /\.gc-pdrop \{ display: none; \}/);
+  assert.match(css, /\.gc-cell\.gc-reveal \.gc-pdrop \{/);
+});
+
+test("períodos (teste): dia com período mostra 4 faixas, vazias comprimidas", () => {
+  const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
+  const items = [
+    { s: subj, x: { id: "a", name: "De manhã", date: "2026-12-30", time: "", part: "manha", done: false } },
+    { s: subj, x: { id: "b", name: "Sem nada", date: "2026-12-30", time: "", done: false } },
+    { s: subj, x: { id: "c", name: "Outro dia", date: "2026-12-29", time: "", done: false } },
+  ];
+  const { el } = mount({}, { items });
+  const cell = el.innerHTML.split("data-a='cday' data-k='2026-12-30'")[1].split("data-a='cday' data-k='2026-12-31'")[0];
+  for (const p of ["madrugada", "manha", "tarde", "noite"])
+    assert.match(cell, new RegExp("gc-pband[^']*' data-day='2026-12-30' data-part='" + p + "'"));
+  /* vazias comprimidas; manhã aberta com a tarefa; sem período não some */
+  assert.match(cell, /gc-pband empty' data-day='2026-12-30' data-part='madrugada'/);
+  assert.match(cell, /gc-pband empty' data-day='2026-12-30' data-part='noite'/);
+  assert.match(cell, /data-part='manha'><span class='gc-plab'>Manhã<\/span><div class='gc-chip mc/);
+  assert.match(cell, /data-part='sem'><span class='gc-plab'>Sem horário<\/span>/);
+  assert.doesNotMatch(cell, /gc-pdrop/); /* dia agrupado já é o alvo */
+  /* dia vizinho sem período continua como hoje */
+  const other = el.innerHTML.split("data-a='cday' data-k='2026-12-29'")[1].split("data-a='cday' data-k='2026-12-30'")[0];
+  assert.doesNotMatch(other, /gc-pband(?! dropband)/);
+});
+
 test("cache-busting dos arquivos alterados", () => {
-  assert.match(index, /css\/calendario-gcal\.css\?v=9/);
-  assert.match(index, /js\/calendario-gcal\.js\?v=9/);
+  assert.match(index, /css\/calendario-gcal\.css\?v=10/);
+  assert.match(index, /js\/calendario-gcal\.js\?v=10/);
+  assert.match(index, /js\/semana-historico\.js\?v=19/);
+  assert.match(index, /js\/dia-blocos\.js\?v=3/);
 });
 
 console.log("\n" + passed + " testes passaram.");

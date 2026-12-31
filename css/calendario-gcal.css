@@ -370,6 +370,56 @@ body.gc-full #cal {
 }
 .gc-more:hover { background: var(--gc-hov); color: var(--gc-tx); }
 
+/* Períodos do dia no mensal (teste): dia com período escolhido mostra
+   as 4 faixas; vazia fica comprimida, só o nome. Dia sem período só
+   revela as faixas (.gc-pdrop) enquanto arrasta uma tarefa sobre ele,
+   por cima dos chips, sem deslocar a grade no meio do arrastar. */
+.gc-cc { position: relative; }
+.gc-pband {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px dashed var(--gc-bd);
+  padding: 1px 0 2px;
+  min-width: 0;
+}
+.gc-plab {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gc-mut);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gc-pband.empty { padding-bottom: 0; }
+.gc-pband.drop {
+  background: color-mix(in srgb, var(--gc-acc) 18%, transparent);
+  border-top-color: var(--gc-acc);
+  border-radius: 4px;
+}
+.gc-pdrop { display: none; }
+.gc-cell.gc-reveal .gc-pdrop {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+.gc-pdrop .gc-pband {
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--gc-acc);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--gc-bg) 88%, transparent);
+  pointer-events: none;
+}
+.gc-pdrop .gc-plab { font-size: 0.66rem; color: var(--gc-acc); }
+
 /* Interruptor "Mostrar todas as tarefas" (barra superior) */
 .gc-all { flex-shrink: 0; white-space: nowrap; }
 .gc-all.on {

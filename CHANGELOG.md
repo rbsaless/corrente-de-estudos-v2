@@ -1,5 +1,24 @@
 # Changelog
 
+## [TESTE] Calendário mensal: períodos do dia ao arrastar (2026-12-31)
+
+- Branch de teste, ainda não é a versão oficial. Na visão mensal,
+  ao arrastar uma tarefa sobre um dia aparecem os 4 períodos um
+  embaixo do outro (madrugada, manhã, tarde, noite) para soltar a
+  tarefa no período escolhido. Soltar grava o período na tarefa,
+  no mesmo campo que os blocos do dia já usam.
+- Naquele dia, os períodos ficam visíveis: período com tarefa abre
+  mostrando as tarefas dele e período sem tarefa fica comprimido,
+  só o nome. Dia que já tem tarefa com período escolhido já abre
+  assim; dia sem nenhum período continua como sempre. Tarefa sem
+  período nem horário aparece numa faixinha "Sem horário", para
+  não sumir.
+- Respeita o interruptor "Mostrar todas as tarefas" e o dia de
+  hoje nunca escurecido. No toque, vale o arrastar atual: segurar
+  a tarefa e arrastar.
+- Testes em `tests/dia-blocos.test.js` e
+  `tests/calendario-mostrar-todas.test.js`.
+
 ## Calendário: dia de hoje nunca escurecido (2026-12-31)
 
 - Correção visual: quando hoje aparecia na grade como dia do mês

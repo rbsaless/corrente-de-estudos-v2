@@ -272,7 +272,10 @@
           (((first.getDay() + 6) % 7) + new Date(y, m, 0).getDate()) / 7,
         ) * 7,
       by = byDay(true, fmt(start), fmt(addD(start, total - 1))),
-      studied = (k) => S.subjects.some((s) => k in s.days);
+      studied = (k) => S.subjects.some((s) => k in s.days),
+      B = window.CE_BLOCOS;
+    const chip = ({ s, x }) =>
+      `<div class='gc-chip mc${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}<span>${recMark(x)}${xn(x)}</span></div>`;
     let cells = "";
     for (let i = 0; i < total; i++) {
       const d = addD(start, i),
@@ -280,16 +283,42 @@
         L = by[k] || [],
         tot = allTot(k),
         rv = revN(k),
-        mk = (studied(k) ? "🔥" : "") + (rv ? "🔁" + rv : ""),
-        chips = L.map(
-          ({ s, x }) =>
-            `<div class='gc-chip mc${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}<span>${recMark(x)}${xn(x)}</span></div>`,
-        ).join("");
+        mk = (studied(k) ? "🔥" : "") + (rv ? "🔁" + rv : "");
+      /* Períodos do dia (teste): dia com alguma tarefa com período
+         escolhido (x.part) mostra as 4 faixas, uma embaixo da outra;
+         faixa sem tarefa fica comprimida, só o nome. Tarefa sem
+         período nem horário fica numa faixinha "Sem horário" no topo,
+         p/ não sumir. Dia sem período escolhido fica como sempre,
+         mas ganha as 4 faixas escondidas (.gc-pdrop) que só aparecem
+         enquanto arrasta uma tarefa sobre ele. */
+      let inner;
+      if (B && B.hasChosenPart(L)) {
+        const g = B.groupDay(L);
+        inner =
+          (g.sem.length
+            ? `<div class='gc-pband sem' data-day='${k}' data-part='sem'><span class='gc-plab'>Sem horário</span>${g.sem.map(chip).join("")}</div>`
+            : "") +
+          g.bands
+            .map(
+              (b) =>
+                `<div class='gc-pband${b.items.length ? "" : " empty"}' data-day='${k}' data-part='${b.id}'><span class='gc-plab'>${b.label}</span>${b.items.map(chip).join("")}</div>`,
+            )
+            .join("");
+      } else {
+        inner =
+          L.map(chip).join("") +
+          (B
+            ? `<div class='gc-pdrop' aria-hidden='true'>${B.DAY_PARTS.map(
+                (p) =>
+                  `<div class='gc-pband dropband' data-day='${k}' data-part='${p.id}'><span class='gc-plab'>${p.label}</span></div>`,
+              ).join("")}</div>`
+            : "");
+      }
       /* hoje nunca leva "out": a classe apaga a célula inteira
          (.cd.out em base.css), mesmo quando hoje é do mês vizinho */
       cells += `<div class='cd gc-cell${k === t ? " today" : ""}${k === calSel ? " sel" : ""}${d.getMonth() !== m - 1 && k !== t ? " out" : ""}' data-a='cday' data-k='${k}' style='${tot ? `--heat:${Math.min(16, Math.max(3, Math.round((tot / 120) * 16)))}%` : ""}' aria-label='${br(k)}: ${L.length} tarefa${pl(L.length)}'>
  <div class='gc-dh'>${i < 7 ? `<span class='gc-wl'>${DIAS[i].toUpperCase()}.</span>` : ""}<span class='gc-dn'>${d.getDate() === 1 ? d.getDate() + " " + mAb(d.getMonth()) : d.getDate()}</span></div>${mk ? `<span class='gc-mk'>${mk}</span>` : ""}
- <div class='gc-cc'>${chips}</div></div>`;
+ <div class='gc-cc'>${inner}</div></div>`;
     }
     return `<div class='gc-mg' style='grid-template-rows:repeat(${total / 7},${showAll ? "minmax(118px,auto)" : "minmax(0,1fr)"})'>${cells}</div>`;
   }
@@ -493,10 +522,14 @@
     );
     g.querySelectorAll(".gc-cell").forEach((c) => {
       const cc = c.querySelector(".gc-cc"),
-        ch = [...cc.children];
+        /* só os chips contam p/ o corte; faixas de período e o
+           .gc-pdrop escondido não são tarefas */
+        ch = [...cc.querySelectorAll(".gc-chip")];
       if (!ch.length || showAll) return;
-      const avail = c.clientHeight - c.querySelector(".gc-dh").offsetHeight - 6,
-        cap = Math.max(1, Math.floor(avail / 22)),
+      const bands = cc.querySelectorAll(".gc-pband:not(.dropband)").length,
+        avail = c.clientHeight - c.querySelector(".gc-dh").offsetHeight - 6,
+        /* cada faixinha de período come ~13px do nome */
+        cap = Math.max(1, Math.floor((avail - bands * 13) / 22)),
         vis = visCount(ch.length, cap, showAll);
       if (vis >= ch.length) return;
       ch.forEach((x, i) => {

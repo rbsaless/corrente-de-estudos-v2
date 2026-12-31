@@ -51,4 +51,31 @@ test("mover para o mesmo bloco é no-op; bloco inválido não mexe", () => {
   assert.strictEqual(B.moveToPart(x, "2026-12-29", "xx"), false);
   assert.deepStrictEqual(x, { date: "2026-12-29", part: "tarde" });
 });
+test("mensal: dia sem período escolhido não mostra faixas", () => {
+  assert.deepStrictEqual(B.DAY_IDS, ["madrugada", "manha", "tarde", "noite"]);
+  assert.strictEqual(B.hasChosenPart([{ x: { time: "09:00" } }, { x: {} }]), false);
+  assert.strictEqual(B.hasChosenPart([{ x: { part: "sem" } }]), false);
+  assert.strictEqual(B.hasChosenPart([]), false);
+  assert.strictEqual(B.hasChosenPart([{ x: { part: "tarde" } }]), true);
+});
+test("mensal: dia com período agrupa nas 4 faixas, vazias comprimidas", () => {
+  const L = [
+    { x: { id: "a", part: "manha" } },
+    { x: { id: "b", time: "20:00" } },
+    { x: { id: "c" } },
+    { x: { id: "d", part: "sem", time: "08:00" } },
+  ];
+  const g = B.groupDay(L);
+  assert.deepStrictEqual(g.bands.map((b) => b.id), B.DAY_IDS);
+  assert.deepStrictEqual(g.bands.map((b) => b.items.map((o) => o.x.id)),
+    [[], ["a"], [], ["b"]]); /* madrugada/tarde vazias; noite pelo horário */
+  assert.deepStrictEqual(g.sem.map((o) => o.x.id), ["c", "d"]);
+});
+test("soltar numa faixa grava o campo part certo e mantém o dia", () => {
+  const x = { id: "a", date: "2026-12-31", time: "", part: "" };
+  B.moveToPart(x, "2026-12-31", "noite");
+  assert.strictEqual(x.part, "noite");
+  assert.strictEqual(x.date, "2026-12-31");
+  assert.strictEqual(B.hasChosenPart([{ x }]), true);
+});
 console.log(passed + " testes passaram");

@@ -272,6 +272,13 @@ function setPv(pv, top, hgt, txt) {
 }
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 function colAt(x, y) {
+  /* faixas de período do mensal (teste): só as visíveis contam —
+     as escondidas (.gc-pdrop sem revelar) têm tamanho zero */
+  for (const c of document.querySelectorAll(".gc-pband")) {
+    const r = c.getBoundingClientRect();
+    if (r.width && r.height && x >= r.left && x < r.right && y >= r.top && y <= r.bottom)
+      return { el: c, day: c.dataset.day, part: c.dataset.part, block: true };
+  }
   for (const c of document.querySelectorAll(".gc-block")) {
     const r = c.getBoundingClientRect();
     if (x >= r.left && x < r.right && y >= r.top && y <= r.bottom)
@@ -401,6 +408,21 @@ function dragUpdate() {
   if (!d || !d.active) return;
   document.querySelectorAll(".drop").forEach((x) => x.classList.remove("drop"));
   if (d.pv.parentNode) d.pv.remove();
+  /* mensal: revela as 4 faixas de período só no dia sob o ponteiro */
+  if (calV === "month" && !d.rs) {
+    document.querySelectorAll(".gc-cell.gc-reveal").forEach((c) => {
+      const r = c.getBoundingClientRect();
+      if (!(d.cx >= r.left && d.cx < r.right && d.cy >= r.top && d.cy <= r.bottom))
+        c.classList.remove("gc-reveal");
+    });
+    for (const c of document.querySelectorAll(".cd[data-k]")) {
+      const r = c.getBoundingClientRect();
+      if (d.cx >= r.left && d.cx < r.right && d.cy >= r.top && d.cy <= r.bottom) {
+        c.classList.add("gc-reveal");
+        break;
+      }
+    }
+  }
   const t = colAt(d.cx, d.cy);
   d.tgt = null;
   d.ok = false;
@@ -460,6 +482,7 @@ function dragEnd(e) {
   DR = null;
   document.body.classList.remove("dragging");
   document.querySelectorAll(".drop").forEach((x) => x.classList.remove("drop"));
+  document.querySelectorAll(".gc-reveal").forEach((x) => x.classList.remove("gc-reveal"));
   if (d.gh) d.gh.remove();
   if (d.pv) d.pv.remove();
   d.src.classList.remove("src");
