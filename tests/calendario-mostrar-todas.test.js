@@ -19,7 +19,7 @@ const index = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 function mount(stored, opts) {
   opts = opts || {};
   const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
-  const items = Array.from({ length: 11 }, (_, i) => ({
+  const items = opts.items || Array.from({ length: 11 }, (_, i) => ({
     s: subj,
     x: { id: "t" + i, name: "Tarefa " + i, date: "2026-12-30", time: "", done: false },
   }));
@@ -43,7 +43,7 @@ function mount(stored, opts) {
       querySelectorAll: () => [],
     },
     $: () => el,
-    S: { subjects: [subj] },
+    S: { subjects: opts.subjects || [subj] },
     allTasksV: () => items,
     MESES: ["janeiro","fevereiro","março","abril","maio","junho","julho",
       "agosto","setembro","outubro","novembro","dezembro"],
@@ -70,8 +70,8 @@ function mount(stored, opts) {
   sandbox.window.addEventListener = () => {};
   vm.runInNewContext(src, sandbox);
   sandbox.window.renderCal();
-  const clickToggle = () => {
-    const btn = { dataset: { a: "gcall" } };
+  const clickToggle = (a) => {
+    const btn = { dataset: { a: a || "gcall" } };
     const target = {
       closest: (sel) => (sel === "[data-a]" ? btn : null),
     };
@@ -157,9 +157,61 @@ test("hoje do mês vizinho não fica apagado; vizinho comum continua", () => {
   assert.match(css, /\.gc-cell\.today \{ opacity: 1; \}/);
 });
 
+test("sem data: desligado esconde, ligado mostra no topo com contagem", () => {
+  const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
+  const items = [
+    { s: subj, x: { id: "a", name: "Com data", date: "2026-12-30", time: "", done: false } },
+    { s: subj, x: { id: "b", name: "Sem data um", date: "", time: "", done: false } },
+    { s: subj, x: { id: "c", name: "Sem data dois", done: false } },
+    { s: subj, x: { id: "d", name: "Sem data feita", date: "", done: true, doneAt: "2026-12-29" } },
+  ];
+  const off = mount({}, { items });
+  assert.match(off.el.innerHTML, /data-a='gcnodate' aria-pressed='false'/);
+  assert.match(off.el.innerHTML, /Mostrar tarefas sem data \(2\)/);
+  assert.doesNotMatch(off.el.innerHTML, /Sem data um/);
+  assert.match(off.el.innerHTML, /Com data/);
+  const on = mount({ "corrente-gc-nodate": "1" }, { items });
+  assert.match(on.el.innerHTML, /data-a='gcnodate' aria-pressed='true'/);
+  assert.match(on.el.innerHTML, /Sem data \(2\)/);
+  const tl = on.el.innerHTML.split("class='gc-tl'")[1];
+  assert.ok(tl.indexOf("Sem data (2)") < tl.indexOf("Com data"),
+    "seção sem data fica no topo da lista");
+  assert.match(on.el.innerHTML, /Sem data um/);
+  assert.match(on.el.innerHTML, /Sem data dois/);
+  /* clicável/concluível igual às outras: mesma linha e caixinha */
+  assert.match(on.el.innerHTML, /gc-tr wk-tc' data-sid='s1' data-tid='b'/);
+  assert.match(on.el.innerHTML, /data-a='ctog' data-id='s1' data-tid='b'/);
+  /* clicar alterna e guarda fora do estado sincronizado */
+  on.clickToggle("gcnodate");
+  assert.strictEqual(on.store["corrente-gc-nodate"], "0");
+  assert.doesNotMatch(on.el.innerHTML, /Sem data um/);
+  assert.doesNotMatch(src, /gcnodate[\s\S]{0,200}save\(\)/);
+});
+
+test("sem data respeita o filtro de matéria", () => {
+  const s1 = { id: "s1", name: "Programação", color: "#111", days: {} };
+  const s2 = { id: "s2", name: "Korean", color: "#222", days: {} };
+  const items = [
+    { s: s1, x: { id: "a", name: "Sem data prog", date: "", done: false } },
+    { s: s2, x: { id: "b", name: "Sem data korean", date: "", done: false } },
+  ];
+  const { el } = mount({ "corrente-gc-nodate": "1" }, { items, subjects: [s1, s2] });
+  assert.match(el.innerHTML, /Sem data \(2\)/);
+  /* troca o filtro como a tela faz: change no select */
+  assert.ok(src.includes('TF === "all" || o.s.id === TF'));
+  assert.ok(src.includes("nod = open.filter((o) => !o.x.date)"));
+});
+
+test("nenhuma faixa de período no mensal (funcionalidade rejeitada fora)", () => {
+  const { el } = mount({});
+  assert.doesNotMatch(el.innerHTML, /gc-pband|gc-pdrop/);
+  assert.doesNotMatch(src, /partOrd|gc-pband|gc-pdrop|hasChosenPart|groupDay/);
+  assert.doesNotMatch(css, /gc-pband|gc-pdrop/);
+});
+
 test("cache-busting dos arquivos alterados", () => {
-  assert.match(index, /css\/calendario-gcal\.css\?v=9/);
-  assert.match(index, /js\/calendario-gcal\.js\?v=9/);
+  assert.match(index, /css\/calendario-gcal\.css\?v=10/);
+  assert.match(index, /js\/calendario-gcal\.js\?v=10/);
 });
 
 console.log("\n" + passed + " testes passaram.");

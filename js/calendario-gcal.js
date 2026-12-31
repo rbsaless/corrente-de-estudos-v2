@@ -17,6 +17,8 @@
     /* "Mostrar todas as tarefas": preferência só deste aparelho,
        fora do estado sincronizado (não gera conflito nem sync) */
     showAll = ls("corrente-gc-showall") === "1",
+    /* "Mostrar tarefas sem data" na lista lateral: idem, só aparelho */
+    showNoDate = ls("corrente-gc-nodate") === "1",
     TF = "all",
     showDone = false,
     miniM = null,
@@ -235,6 +237,8 @@
       fut = open.filter((o) => o.x.date && o.x.date >= t),
       nod = open.filter((o) => !o.x.date);
     let list = "";
+    if (showNoDate && nod.length)
+      list += `<div class='gc-tsec nodate'>Sem data (${nod.length})</div>${nod.map((o) => tRow(o.s, o.x, t)).join("")}`;
     if (late.length)
       list += `<div class='gc-tsec late'>Anteriores</div>${late.map((o) => tRow(o.s, o.x, t)).join("")}`;
     const days = [...new Set(fut.map((o) => o.x.date))];
@@ -244,9 +248,8 @@
         .map((o) => tRow(o.s, o.x, t))
         .join("")}`;
     });
-    if (nod.length)
-      list += `<div class='gc-tsec'>Sem data</div>${nod.map((o) => tRow(o.s, o.x, t)).join("")}`;
-    if (!list) list = `<p class='gc-te'>Nenhuma tarefa pendente. 🎉</p>`;
+    if (!list)
+      list = `<p class='gc-te'>${nod.length && !showNoDate ? "Nenhuma tarefa com data pendente." : "Nenhuma tarefa pendente. 🎉"}</p>`;
     const dn = done
       .sort((a, b) =>
         String(b.x.doneAt || "").localeCompare(String(a.x.doneAt || "")),
@@ -259,6 +262,7 @@
  <div class='gc-th'><div><span class='gc-tl2'>TAREFAS</span><label class='gc-sel'><select id='gc-tf' aria-label='Filtrar por matéria'><option value='all'>Todas as matérias</option>${A.map((s) => `<option value='${s.id}'${s.id === TF ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class='gc-car'>${I.caret}</span></label></div>
  ${tasksOnly ? "" : `<button type='button' class='gc-ib sm' data-a='gctasks' aria-label='Fechar tarefas'>${I.close}</button>`}</div>
  <button type='button' class='gc-add' data-a='gcadd'>${I.addTask}<span>Adicionar uma tarefa</span></button>
+ <button type='button' class='gc-nodate${showNoDate ? " on" : ""}' data-a='gcnodate' aria-pressed='${showNoDate}' title='Mostrar também as tarefas sem data, no topo da lista'><span class='gc-sw' aria-hidden='true'><i></i></span><span>Mostrar tarefas sem data${nod.length ? ` (${nod.length})` : ""}</span></button>
  <div class='gc-tl'>${list}${doneSec}</div></aside>`;
   }
 
@@ -571,6 +575,7 @@
     ls("corrente-gc-side", side ? "1" : "0");
     ls("corrente-gc-tasks", tasks ? "1" : "0");
     ls("corrente-gc-showall", showAll ? "1" : "0");
+    ls("corrente-gc-nodate", showNoDate ? "1" : "0");
   }
   document.addEventListener("click", (e) => {
     const pop = e.target.closest(".gc-pop");
@@ -633,6 +638,10 @@
       renderCal();
     } else if (a === "gctasks") {
       tasks = !tasks;
+      persist();
+      renderCal();
+    } else if (a === "gcnodate") {
+      showNoDate = !showNoDate;
       persist();
       renderCal();
     } else if (a === "gcall") {

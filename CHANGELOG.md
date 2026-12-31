@@ -1,5 +1,20 @@
 # Changelog
 
+## Calendário: opção de mostrar tarefas sem data (2026-12-31)
+
+- Novo interruptor "Mostrar tarefas sem data" na lista lateral de
+  tarefas do Calendário, embaixo de "Adicionar uma tarefa".
+  Desligado, a lista fica como sempre, só com tarefas com data.
+  Ligado, as tarefas sem data aparecem numa seção "Sem data" no
+  topo da lista, com a quantidade, respeitando o filtro de matéria
+  escolhido; clicar abre a edição e a caixinha conclui, igual às
+  outras tarefas.
+- A escolha fica guardada só neste aparelho e volta ao abrir; não
+  entra nos dados sincronizados, então não gera conflito nem mexe
+  em nenhuma tarefa (nenhuma ganha data sozinha). Só exibição.
+- Testes em `tests/calendario-mostrar-todas.test.js`. Sem APK novo:
+  fechar e abrir o aplicativo já pega a versão web nova.
+
 ## Calendário: dia de hoje nunca escurecido (2026-12-31)
 
 - Correção visual: quando hoje aparecia na grade como dia do mês

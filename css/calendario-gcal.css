@@ -652,6 +652,25 @@ body.gc-full #cal {
 }
 .gc-add:hover { background: color-mix(in srgb, var(--gc-acc) 12%, transparent); }
 
+/* interruptor "Mostrar tarefas sem data" da lista lateral */
+.gc-nodate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 12px 6px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  color: var(--gc-mut) !important;
+  font-size: 0.8rem;
+  font-weight: 500;
+  text-align: left;
+}
+.gc-nodate:hover { background: color-mix(in srgb, var(--gc-acc) 10%, transparent); }
+.gc-nodate.on { color: var(--gc-acc) !important; }
+.gc-nodate.on .gc-sw { background: var(--gc-acc); border-color: var(--gc-acc); }
+.gc-nodate.on .gc-sw i { transform: translateX(14px); background: var(--gc-acc-tx); }
+.gc-tsec.nodate { color: var(--gc-acc); }
+
 .gc-tl {
   flex: 1;
   overflow-y: auto;
