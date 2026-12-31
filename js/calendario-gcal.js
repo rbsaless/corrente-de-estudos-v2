@@ -14,6 +14,9 @@
   const GHH = 48; /* altura de 1 hora na grade semanal (px) */
   let side = ls("corrente-gc-side"),
     tasks = ls("corrente-gc-tasks"),
+    /* "Mostrar todas as tarefas": preferência só deste aparelho,
+       fora do estado sincronizado (não gera conflito nem sync) */
+    showAll = ls("corrente-gc-showall") === "1",
     TF = "all",
     showDone = false,
     miniM = null,
@@ -77,6 +80,11 @@
   };
   const stl = (s) => `--c:${s.color};--k:${ink(s.color)}`;
   const onCal = () => curPage === "relatorio" && rTab === "cal";
+  /* quantas tarefas cabem num dia do mensal: ligado mostra todas;
+     desligado, se passar da capacidade, reserva 1 linha p/ "+N mais" */
+  const visCount = (total, cap, all) =>
+    all || total <= cap ? total : Math.max(0, cap - 1);
+  window.CE_CAL = { visCount };
 
   /* tarefas por dia (mensal ignora subtarefas concluídas, como antes) */
   function byDay(skipDoneSubs, from, to) {
@@ -121,6 +129,7 @@
  <button type='button' class='gc-ib' data-a='${nav}' data-v='1' aria-label='${wk ? "Próxima semana" : "Próximo mês"}'>${I.next}</button>
  <h2 class='gc-title'>${title}</h2>
  <span class='gc-sp'></span>
+ <button type='button' class='gc-pill gc-all${showAll ? " on" : ""}' data-a='gcall' aria-pressed='${showAll}' title='Mostrar todas as tarefas de cada dia, sem esconder no "+N mais"'><span class='gc-sw' aria-hidden='true'><i></i></span><span class='gc-all-full'>Mostrar todas as tarefas</span><span class='gc-all-short'>Todas</span></button>
  <div class='gc-dd'><button type='button' class='gc-pill gc-ddb' data-a='gcdd' aria-haspopup='menu' aria-expanded='false'>${wk ? "Semana" : "Mês"}<span class='gc-car'>${I.caret}</span></button><div class='gc-menu' role='menu' hidden>${opt("month", "Mês")}${opt("week", "Semana")}</div></div>
  <div class='gc-seg' role='group' aria-label='Alternar entre agenda e tarefas'><button type='button' class='on' aria-label='Agenda' aria-pressed='true' title='Agenda'>${I.cal}</button><button type='button' class='${tasks ? "on" : ""}' data-a='gctasks' aria-label='Tarefas' aria-pressed='${tasks}' title='Tarefas'>${I.task}</button></div>
 </header>`;
@@ -279,7 +288,7 @@
  <div class='gc-dh'>${i < 7 ? `<span class='gc-wl'>${DIAS[i].toUpperCase()}.</span>` : ""}<span class='gc-dn'>${d.getDate() === 1 ? d.getDate() + " " + mAb(d.getMonth()) : d.getDate()}</span></div>${mk ? `<span class='gc-mk'>${mk}</span>` : ""}
  <div class='gc-cc'>${chips}</div></div>`;
     }
-    return `<div class='gc-mg' style='grid-template-rows:repeat(${total / 7},minmax(0,1fr))'>${cells}</div>`;
+    return `<div class='gc-mg' style='grid-template-rows:repeat(${total / 7},${showAll ? "minmax(118px,auto)" : "minmax(0,1fr)"})'>${cells}</div>`;
   }
 
   /* ---------- visão semanal ---------- */
@@ -452,7 +461,7 @@
       legend = wk
         ? `<div class='gc-lg'><span><i></i>planejado (tarefas com caixinha; concluídas ficam riscadas)</span><span><i class='r'></i>realizado (cronômetro e registros)</span></div>`
         : "";
-    el.innerHTML = `<div class='gc${side ? "" : " noside"}${tasks ? "" : " notasks"}' data-v='${calV}'>
+    el.innerHTML = `<div class='gc${side ? "" : " noside"}${tasks ? "" : " notasks"}${showAll ? " showall" : ""}' data-v='${calV}'>
  ${topbar(t)}
  <div class='gc-body'>
   <aside class='gc-side'><button type='button' class='gc-create' data-a='gccreate'>${I.plus}<span>Criar</span></button>${mini(t)}</aside>
@@ -482,11 +491,11 @@
     g.querySelectorAll(".gc-cell").forEach((c) => {
       const cc = c.querySelector(".gc-cc"),
         ch = [...cc.children];
-      if (!ch.length) return;
+      if (!ch.length || showAll) return;
       const avail = c.clientHeight - c.querySelector(".gc-dh").offsetHeight - 6,
-        cap = Math.max(1, Math.floor(avail / 22));
-      if (ch.length <= cap) return;
-      const vis = Math.max(0, cap - 1);
+        cap = Math.max(1, Math.floor(avail / 22)),
+        vis = visCount(ch.length, cap, showAll);
+      if (vis >= ch.length) return;
       ch.forEach((x, i) => {
         if (i >= vis) x.hidden = true;
       });
@@ -558,6 +567,7 @@
   function persist() {
     ls("corrente-gc-side", side ? "1" : "0");
     ls("corrente-gc-tasks", tasks ? "1" : "0");
+    ls("corrente-gc-showall", showAll ? "1" : "0");
   }
   document.addEventListener("click", (e) => {
     const pop = e.target.closest(".gc-pop");
@@ -621,6 +631,11 @@
     } else if (a === "gctasks") {
       tasks = !tasks;
       persist();
+      renderCal();
+    } else if (a === "gcall") {
+      showAll = !showAll;
+      persist();
+      closePop();
       renderCal();
     } else if (a === "gcdd") {
       const m = b.parentNode.querySelector(".gc-menu");

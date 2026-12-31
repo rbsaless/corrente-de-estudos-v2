@@ -1,5 +1,19 @@
 # Changelog
 
+## Calendário: interruptor "Mostrar todas as tarefas" (2026-12-31)
+
+- Novo interruptor na barra superior do Calendário. Ligado, cada dia
+  da visão mensal lista todas as tarefas, sem esconder nada atrás do
+  "+N mais": a linha da semana cresce conforme o dia mais cheio e a
+  página rola. Na visão semanal, a faixa de tarefas sem horário
+  também mostra tudo e cresce. Desligado, fica o visual compacto de
+  sempre, com o "+N mais" abrindo a janelinha do dia.
+- A escolha fica guardada só neste aparelho e volta ao abrir; não
+  entra nos dados sincronizados, então não gera conflito nem mexe em
+  nenhuma tarefa. No celular o botão encurta para "Todas".
+- Testes em `tests/calendario-mostrar-todas.test.js`. Sem APK novo:
+  fechar e abrir o aplicativo já pega a versão web nova.
+
 ## Corrente Tasks: clicar na tarefa abre a edição (2026-12-30)
 
 - Correção: no modo somente-tarefas (`?tasks=1`), clicar/tocar no

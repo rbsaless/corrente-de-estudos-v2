@@ -367,6 +367,80 @@ body.gc-full #cal {
 }
 .gc-more:hover { background: var(--gc-hov); color: var(--gc-tx); }
 
+/* Interruptor "Mostrar todas as tarefas" (barra superior) */
+.gc-all { flex-shrink: 0; white-space: nowrap; }
+.gc-all.on {
+  background: color-mix(in srgb, var(--gc-acc) 18%, transparent);
+  color: var(--gc-acc);
+  border-color: var(--gc-acc) !important;
+  font-weight: 600;
+}
+.gc-sw {
+  width: 34px;
+  height: 20px;
+  border-radius: 10px;
+  border: 1px solid var(--gc-bd);
+  background: var(--gc-surf2);
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  box-sizing: border-box;
+  transition: background 0.15s;
+}
+.gc-sw i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--gc-mut);
+  transition: transform 0.15s, background 0.15s;
+}
+.gc-all.on .gc-sw { background: var(--gc-acc); border-color: var(--gc-acc); }
+.gc-all.on .gc-sw i { transform: translateX(14px); background: var(--gc-acc-tx); }
+.gc-all-short { display: none; }
+
+/* Ligado no mensal: nada escondido; a linha da semana cresce com o
+   dia mais cheio e quem rola é a página (não a grade) */
+.gc.showall[data-v="month"] {
+  height: auto !important;
+  overflow: visible;
+}
+.gc.showall[data-v="month"] .gc-body { overflow: visible; height: auto; }
+.gc.showall[data-v="month"] .gc-main { overflow: visible; height: auto; }
+.gc.showall[data-v="month"] .gc-mg { height: auto; }
+.gc.showall[data-v="month"] .cd.gc-cell {
+  height: auto !important;
+  min-height: 118px !important;
+  overflow: visible;
+}
+.gc.showall[data-v="month"] .gc-cc { overflow: visible; flex: none; }
+/* painéis laterais acompanham sem esticar junto com o mês */
+.gc.showall[data-v="month"] .gc-side,
+.gc.showall[data-v="month"] .gc-tasks {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  max-height: calc(100vh - 78px);
+}
+/* Ligado no semanal: a faixa sem horário mostra tudo e cresce,
+   dentro da rolagem que a visão semanal já tem */
+.gc.showall .wk-ad { max-height: none; overflow-y: visible; }
+
+@media (max-width: 900px) {
+  .gc-brand { display: none; }
+  .gc-title {
+    font-size: 1.05rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 620px) {
+  .gc-top { padding: 0 8px; gap: 4px; }
+  .gc-all { padding: 0 10px; }
+  .gc-all-full { display: none; }
+  .gc-all-short { display: inline; }
+}
+
 /* Popover +N mais */
 .gc-pop {
   position: absolute;
