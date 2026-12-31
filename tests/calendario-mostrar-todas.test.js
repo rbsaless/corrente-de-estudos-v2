@@ -171,33 +171,47 @@ test("períodos (teste): dia sem período não mostra faixas, só as escondidas 
   assert.match(css, /\.gc-cell\.gc-reveal \.gc-pdrop \{/);
 });
 
-test("períodos (teste): dia com período mostra 4 faixas, vazias comprimidas", () => {
+test("períodos (teste): só tarefas e linhas, sem nome de período", () => {
   const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
+  /* exemplo do usuário: 6 tarefas, 2 na madrugada, 2 na manhã,
+     2 na tarde, nada na noite; ordem de colocação via partOrd */
+  const mk = (id, part, partOrd) => ({
+    s: subj,
+    x: { id, name: "Tarefa " + id, date: "2026-12-30", time: "", part, partOrd, done: false },
+  });
   const items = [
-    { s: subj, x: { id: "a", name: "De manhã", date: "2026-12-30", time: "", part: "manha", done: false } },
-    { s: subj, x: { id: "b", name: "Sem nada", date: "2026-12-30", time: "", done: false } },
+    mk("t2", "tarde", 6), mk("m1", "madrugada", 1), mk("n2", "manha", 4),
+    mk("t1", "tarde", 5), mk("m2", "madrugada", 2), mk("n1", "manha", 3),
     { s: subj, x: { id: "c", name: "Outro dia", date: "2026-12-29", time: "", done: false } },
   ];
   const { el } = mount({}, { items });
   const cell = el.innerHTML.split("data-a='cday' data-k='2026-12-30'")[1].split("data-a='cday' data-k='2026-12-31'")[0];
+  /* grupos visíveis: madrugada, manhã, tarde — noite vazia não aparece */
+  const vis = [...cell.matchAll(/gc-pband( sep)?' data-day='2026-12-30' data-part='(\w+)'/g)];
+  assert.deepStrictEqual(vis.map((m) => m[2]), ["madrugada", "manha", "tarde"]);
+  /* linha divisória só entre grupos: 1º sem, demais com .sep */
+  assert.deepStrictEqual(vis.map((m) => !!m[1]), [false, true, true]);
+  assert.match(css, /\.gc-pband\.sep \{[^}]*border-top: 1px solid/);
+  /* nenhum nome de período fora das áreas de soltar do arrastar */
+  const semDrop = cell.split("<div class='gc-pdrop'")[0];
+  /* nome só no aria-label (leitor de tela), nada visível */
+  assert.doesNotMatch(semDrop.replace(/aria-label='[^']*'/g, ""), /gc-plab|Madrugada|Manhã|Tarde|Noite|Sem horário/);
+  /* pilha em ordem de colocação dentro de cada período */
+  const ordem = [...semDrop.matchAll(/data-tid='(\w+)'/g)].map((m) => m[1]);
+  assert.deepStrictEqual(ordem, ["m1", "m2", "n1", "n2", "t1", "t2"]);
+  /* durante o arrastar, as 4 áreas de soltar continuam no dia */
   for (const p of ["madrugada", "manha", "tarde", "noite"])
-    assert.match(cell, new RegExp("gc-pband[^']*' data-day='2026-12-30' data-part='" + p + "'"));
-  /* vazias comprimidas; manhã aberta com a tarefa; sem período não some */
-  assert.match(cell, /gc-pband empty' data-day='2026-12-30' data-part='madrugada'/);
-  assert.match(cell, /gc-pband empty' data-day='2026-12-30' data-part='noite'/);
-  assert.match(cell, /data-part='manha'><span class='gc-plab'>Manhã<\/span><div class='gc-chip mc/);
-  assert.match(cell, /data-part='sem'><span class='gc-plab'>Sem horário<\/span>/);
-  assert.doesNotMatch(cell, /gc-pdrop/); /* dia agrupado já é o alvo */
+    assert.match(cell, new RegExp("dropband' data-day='2026-12-30' data-part='" + p + "'"));
   /* dia vizinho sem período continua como hoje */
   const other = el.innerHTML.split("data-a='cday' data-k='2026-12-29'")[1].split("data-a='cday' data-k='2026-12-30'")[0];
   assert.doesNotMatch(other, /gc-pband(?! dropband)/);
 });
 
 test("cache-busting dos arquivos alterados", () => {
-  assert.match(index, /css\/calendario-gcal\.css\?v=10/);
-  assert.match(index, /js\/calendario-gcal\.js\?v=10/);
-  assert.match(index, /js\/semana-historico\.js\?v=19/);
-  assert.match(index, /js\/dia-blocos\.js\?v=3/);
+  assert.match(index, /css\/calendario-gcal\.css\?v=11/);
+  assert.match(index, /js\/calendario-gcal\.js\?v=11/);
+  assert.match(index, /js\/semana-historico\.js\?v=20/);
+  assert.match(index, /js\/dia-blocos\.js\?v=4/);
 });
 
 console.log("\n" + passed + " testes passaram.");

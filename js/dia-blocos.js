@@ -49,14 +49,29 @@
     return partOfTime(x.time) || "sem";
   }
 
-  /* Move a tarefa para dia+bloco. Só toca date e part; time/dur e o
-     resto ficam como estão. Retorna true se algo mudou. */
+  /* Ordem de colocação no período: carimbo crescente gravado em
+     x.partOrd ao soltar a tarefa num período. Dentro do período as
+     tarefas empilham nessa ordem (nova embaixo das anteriores);
+     tarefa antiga sem carimbo fica acima das colocadas depois. */
+  let lastOrd = 0;
+  function nextOrd() {
+    lastOrd = Math.max(Date.now(), lastOrd + 1);
+    return lastOrd;
+  }
+  const ordOf = (o) => {
+    const v = +(o && o.x ? o.x.partOrd : o && o.partOrd);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  };
+
+  /* Move a tarefa para dia+bloco. Toca date, part e o carimbo de
+     ordem (soltar de novo no mesmo período manda p/ o fim da pilha);
+     time/dur e o resto ficam como estão. */
   function moveToPart(x, day, part) {
     if (!x || !day || !isPart(part)) return false;
-    const changed = x.date !== day || x.part !== part;
     x.date = day;
     x.part = part;
-    return changed;
+    x.partOrd = nextOrd();
+    return true;
   }
 
   /* Alguma tarefa do dia tem período escolhido (x.part num dos 4)?
@@ -66,23 +81,28 @@
     return (list || []).some((o) => isDayPart(o && o.x ? o.x.part : o && o.part));
   }
 
-  /* Agrupa as tarefas do dia p/ as faixas do mensal: as sem período
-     nem horário vão em `sem`; as demais caem numa das 4 faixas pela
+  /* Agrupa as tarefas do dia p/ o mensal: as sem período nem horário
+     vão em `sem`; as demais caem num dos 4 períodos pela
      classificação de partOfTask (part explícito vence o horário).
-     Faixa vazia vem com items: [] p/ ficar comprimida na tela. */
+     Dentro de cada grupo, ordem de colocação (partOrd); empate e
+     tarefa antiga mantêm a ordem de entrada. Grupo vazio vem com
+     items: [] e a tela simplesmente não o mostra. */
   function groupDay(list) {
     const sem = [],
       bands = DAY_PARTS.map((p) => ({ id: p.id, label: p.label, hint: p.hint, items: [] }));
-    (list || []).forEach((o) => {
-      const id = partOfTask(o && o.x ? o.x : o);
-      if (id === "sem") sem.push(o);
-      else bands[DAY_IDS.indexOf(id)].items.push(o);
+    (list || []).forEach((o, i) => {
+      const id = partOfTask(o && o.x ? o.x : o),
+        item = { o, i };
+      if (id === "sem") sem.push(item);
+      else bands[DAY_IDS.indexOf(id)].items.push(item);
     });
-    return { sem, bands };
+    const byOrd = (a, b) => ordOf(a.o) - ordOf(b.o) || a.i - b.i;
+    const flat = (arr) => arr.sort(byOrd).map((e) => e.o);
+    return { sem: flat(sem), bands: bands.map((b) => ({ ...b, items: flat(b.items) })) };
   }
 
   return {
     PARTS, IDS, DAY_PARTS, DAY_IDS, isPart, isDayPart, labelOf,
-    partOfTime, partOfTask, moveToPart, hasChosenPart, groupDay,
+    partOfTime, partOfTask, moveToPart, nextOrd, hasChosenPart, groupDay,
   };
 });

@@ -371,17 +371,22 @@ body.gc-full #cal {
 .gc-more:hover { background: var(--gc-hov); color: var(--gc-tx); }
 
 /* Períodos do dia no mensal (teste): dia com período escolhido mostra
-   as 4 faixas; vazia fica comprimida, só o nome. Dia sem período só
-   revela as faixas (.gc-pdrop) enquanto arrasta uma tarefa sobre ele,
-   por cima dos chips, sem deslocar a grade no meio do arrastar. */
+   só as tarefas empilhadas por período, sem nome de período; uma
+   linha divisória fina (.sep) separa um grupo do outro e período
+   vazio nem aparece. As áreas de soltar (.gc-pdrop, essas sim com o
+   nome) só aparecem enquanto arrasta uma tarefa sobre o dia, por
+   cima dos chips, sem deslocar a grade no meio do arrastar. */
 .gc-cc { position: relative; }
 .gc-pband {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  border-top: 1px dashed var(--gc-bd);
-  padding: 1px 0 2px;
   min-width: 0;
+}
+.gc-pband.sep {
+  border-top: 1px solid var(--gc-bd);
+  margin-top: 3px;
+  padding-top: 3px;
 }
 .gc-plab {
   font-size: 0.58rem;
@@ -394,7 +399,6 @@ body.gc-full #cal {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.gc-pband.empty { padding-bottom: 0; }
 .gc-pband.drop {
   background: color-mix(in srgb, var(--gc-acc) 18%, transparent);
   border-top-color: var(--gc-acc);

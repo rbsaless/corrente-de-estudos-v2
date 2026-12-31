@@ -35,7 +35,10 @@ test("part explícito vence o horário", () => {
 test("arrastar entre blocos muda só o período", () => {
   const x = { id: "a", name: "T", date: "2026-12-29", time: "09:00", dur: 90, done: false };
   assert.strictEqual(B.moveToPart(x, "2026-12-29", "madrugada"), true);
-  assert.deepStrictEqual(x, { id: "a", name: "T", date: "2026-12-29", time: "09:00", dur: 90, done: false, part: "madrugada" });
+  assert.strictEqual(x.part, "madrugada");
+  assert.strictEqual(x.time, "09:00");
+  assert.strictEqual(x.dur, 90);
+  assert.ok(x.partOrd > 0); /* carimbo da ordem de colocação */
   assert.strictEqual(B.partOfTask(x), "madrugada");
 });
 test("arrastar de outro dia muda data+período, preserva horário", () => {
@@ -45,11 +48,26 @@ test("arrastar de outro dia muda data+período, preserva horário", () => {
   assert.strictEqual(x.part, "manha");
   assert.strictEqual(x.time, "15:30");
 });
-test("mover para o mesmo bloco é no-op; bloco inválido não mexe", () => {
-  const x = { date: "2026-12-29", part: "tarde" };
-  assert.strictEqual(B.moveToPart(x, "2026-12-29", "tarde"), false);
+test("soltar de novo no mesmo período manda p/ o fim da pilha; inválido não mexe", () => {
+  const x = { date: "2026-12-29", part: "tarde", partOrd: 1 };
+  assert.strictEqual(B.moveToPart(x, "2026-12-29", "tarde"), true);
+  assert.ok(x.partOrd > 1);
+  const antes = { ...x };
   assert.strictEqual(B.moveToPart(x, "2026-12-29", "xx"), false);
-  assert.deepStrictEqual(x, { date: "2026-12-29", part: "tarde" });
+  assert.deepStrictEqual(x, antes);
+});
+test("empilha em ordem de colocação: nova embaixo da anterior", () => {
+  const a = { id: "a", date: "2026-12-31" },
+    b = { id: "b", date: "2026-12-31" },
+    c = { id: "c", date: "2026-12-31", part: "manha" }; /* antiga, sem carimbo */
+  B.moveToPart(a, "2026-12-31", "manha");
+  B.moveToPart(b, "2026-12-31", "manha");
+  /* entrada fora de ordem não muda a pilha: antiga, a, b */
+  const g = B.groupDay([{ x: b }, { x: a }, { x: c }]);
+  assert.deepStrictEqual(
+    g.bands.find((p) => p.id === "manha").items.map((o) => o.x.id),
+    ["c", "a", "b"],
+  );
 });
 test("mensal: dia sem período escolhido não mostra faixas", () => {
   assert.deepStrictEqual(B.DAY_IDS, ["madrugada", "manha", "tarde", "noite"]);
@@ -58,7 +76,7 @@ test("mensal: dia sem período escolhido não mostra faixas", () => {
   assert.strictEqual(B.hasChosenPart([]), false);
   assert.strictEqual(B.hasChosenPart([{ x: { part: "tarde" } }]), true);
 });
-test("mensal: dia com período agrupa nas 4 faixas, vazias comprimidas", () => {
+test("mensal: dia com período agrupa nos 4 períodos, vazios sem itens", () => {
   const L = [
     { x: { id: "a", part: "manha" } },
     { x: { id: "b", time: "20:00" } },

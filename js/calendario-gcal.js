@@ -285,34 +285,36 @@
         rv = revN(k),
         mk = (studied(k) ? "🔥" : "") + (rv ? "🔁" + rv : "");
       /* Períodos do dia (teste): dia com alguma tarefa com período
-         escolhido (x.part) mostra as 4 faixas, uma embaixo da outra;
-         faixa sem tarefa fica comprimida, só o nome. Tarefa sem
-         período nem horário fica numa faixinha "Sem horário" no topo,
-         p/ não sumir. Dia sem período escolhido fica como sempre,
-         mas ganha as 4 faixas escondidas (.gc-pdrop) que só aparecem
-         enquanto arrasta uma tarefa sobre ele. */
+         escolhido (x.part) mostra as tarefas empilhadas por período,
+         SEM nome de período — só uma linha divisória fina entre um
+         grupo e outro. Período vazio não aparece nem ocupa espaço.
+         Tarefa sem período nem horário fica no grupo do topo, p/ não
+         sumir. Dia sem período escolhido fica como sempre. Nos dois
+         casos o dia ganha as 4 áreas de soltar escondidas
+         (.gc-pdrop, com o nome do período) que só aparecem enquanto
+         arrasta uma tarefa sobre ele. */
+      const pdrop = B
+        ? `<div class='gc-pdrop' aria-hidden='true'>${B.DAY_PARTS.map(
+            (p) =>
+              `<div class='gc-pband dropband' data-day='${k}' data-part='${p.id}'><span class='gc-plab'>${p.label}</span></div>`,
+          ).join("")}</div>`
+        : "";
       let inner;
       if (B && B.hasChosenPart(L)) {
-        const g = B.groupDay(L);
+        const g = B.groupDay(L),
+          groups = [
+            ...(g.sem.length ? [{ id: "sem", label: "Sem horário", items: g.sem }] : []),
+            ...g.bands.filter((b) => b.items.length),
+          ];
         inner =
-          (g.sem.length
-            ? `<div class='gc-pband sem' data-day='${k}' data-part='sem'><span class='gc-plab'>Sem horário</span>${g.sem.map(chip).join("")}</div>`
-            : "") +
-          g.bands
+          groups
             .map(
-              (b) =>
-                `<div class='gc-pband${b.items.length ? "" : " empty"}' data-day='${k}' data-part='${b.id}'><span class='gc-plab'>${b.label}</span>${b.items.map(chip).join("")}</div>`,
+              (b, i) =>
+                `<div class='gc-pband${i ? " sep" : ""}' data-day='${k}' data-part='${b.id}' aria-label='${b.label}'>${b.items.map(chip).join("")}</div>`,
             )
-            .join("");
+            .join("") + pdrop;
       } else {
-        inner =
-          L.map(chip).join("") +
-          (B
-            ? `<div class='gc-pdrop' aria-hidden='true'>${B.DAY_PARTS.map(
-                (p) =>
-                  `<div class='gc-pband dropband' data-day='${k}' data-part='${p.id}'><span class='gc-plab'>${p.label}</span></div>`,
-              ).join("")}</div>`
-            : "");
+        inner = L.map(chip).join("") + pdrop;
       }
       /* hoje nunca leva "out": a classe apaga a célula inteira
          (.cd.out em base.css), mesmo quando hoje é do mês vizinho */
@@ -528,8 +530,9 @@
       if (!ch.length || showAll) return;
       const bands = cc.querySelectorAll(".gc-pband:not(.dropband)").length,
         avail = c.clientHeight - c.querySelector(".gc-dh").offsetHeight - 6,
-        /* cada faixinha de período come ~13px do nome */
-        cap = Math.max(1, Math.floor((avail - bands * 13) / 22)),
+        /* sem nome de período: só a linha divisória entre grupos
+           (~6px cada) come altura */
+        cap = Math.max(1, Math.floor((avail - Math.max(0, bands - 1) * 6) / 22)),
         vis = visCount(ch.length, cap, showAll);
       if (vis >= ch.length) return;
       ch.forEach((x, i) => {
@@ -621,6 +624,7 @@
           CE_REC.editOcc(o.x, recDate, {
             date: blk.dataset.day,
             part: blk.dataset.part,
+            partOrd: B ? B.nextOrd() : Date.now(),
           });
           save();
           calSel = blk.dataset.day;

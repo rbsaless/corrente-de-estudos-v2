@@ -7,12 +7,15 @@
   embaixo do outro (madrugada, manhã, tarde, noite) para soltar a
   tarefa no período escolhido. Soltar grava o período na tarefa,
   no mesmo campo que os blocos do dia já usam.
-- Naquele dia, os períodos ficam visíveis: período com tarefa abre
-  mostrando as tarefas dele e período sem tarefa fica comprimido,
-  só o nome. Dia que já tem tarefa com período escolhido já abre
-  assim; dia sem nenhum período continua como sempre. Tarefa sem
-  período nem horário aparece numa faixinha "Sem horário", para
-  não sumir.
+- Naquele dia, ficam só as tarefas empilhadas por período, sem
+  nome de período escrito: uma linha divisória fina separa um
+  grupo do outro e período sem tarefa não aparece nem ocupa
+  espaço. Dentro do período, tarefa nova entra embaixo da
+  anterior, na ordem em que foram colocadas. Dia que já tem
+  tarefa com período escolhido já abre assim; dia sem nenhum
+  período continua como sempre. Tarefa sem período nem horário
+  fica no grupo do topo, para não sumir. O nome do período só
+  aparece nas áreas de soltar, enquanto arrasta.
 - Respeita o interruptor "Mostrar todas as tarefas" e o dia de
   hoje nunca escurecido. No toque, vale o arrastar atual: segurar
   a tarefa e arrastar.

@@ -48,6 +48,7 @@ const allTasksV = (from, to) => {
               est: 0,
               time: y.time || "",
               part: y.part || "",
+              partOrd: y.partOrd || "",
               note: "",
               sub: true,
               pid: x.id,
@@ -272,13 +273,15 @@ function setPv(pv, top, hgt, txt) {
 }
 const snap = (m) => Math.round(m / SNAP) * SNAP;
 function colAt(x, y) {
-  /* faixas de período do mensal (teste): só as visíveis contam —
-     as escondidas (.gc-pdrop sem revelar) têm tamanho zero */
-  for (const c of document.querySelectorAll(".gc-pband")) {
-    const r = c.getBoundingClientRect();
-    if (r.width && r.height && x >= r.left && x < r.right && y >= r.top && y <= r.bottom)
-      return { el: c, day: c.dataset.day, part: c.dataset.part, block: true };
-  }
+  /* faixas de período do mensal (teste): a área de soltar revelada
+     (.gc-pdrop) manda, pois fica sobre os grupos do dia; as
+     escondidas têm tamanho zero e não contam */
+  for (const sel of [".gc-pdrop .gc-pband", ".gc-pband:not(.dropband)"])
+    for (const c of document.querySelectorAll(sel)) {
+      const r = c.getBoundingClientRect();
+      if (r.width && r.height && x >= r.left && x < r.right && y >= r.top && y <= r.bottom)
+        return { el: c, day: c.dataset.day, part: c.dataset.part, block: true };
+    }
   for (const c of document.querySelectorAll(".gc-block")) {
     const r = c.getBoundingClientRect();
     if (x >= r.left && x < r.right && y >= r.top && y <= r.bottom)
@@ -503,11 +506,16 @@ function dragEnd(e) {
     /* arrastar ocorrência = editar só esta vez, sem perguntar */
     const ov = {};
     if (d.rs) ov.dur = d.tgt.dur;
-    else if (d.tgt.part) { ov.date = d.tgt.day; ov.part = d.tgt.part; }
+    else if (d.tgt.part) {
+      ov.date = d.tgt.day;
+      ov.part = d.tgt.part;
+      ov.partOrd = window.CE_BLOCOS ? CE_BLOCOS.nextOrd() : Date.now();
+    }
     else {
       ov.date = d.tgt.day;
       ov.time = d.tgt.time;
       ov.part = "";
+      ov.partOrd = "";
       if (!ov.time) ov.dur = 0;
     }
     CE_REC.editOcc(x, d.rec, ov);
@@ -530,6 +538,7 @@ function dragEnd(e) {
     /* arrastar p/ dia/horário na grade manda no horário: limpa o
        período explícito p/ o bloco acompanhar o novo horário */
     if (x.part) delete x.part;
+    if (x.partOrd) delete x.partOrd;
   }
   save();
   calSel = x.date || calSel;
