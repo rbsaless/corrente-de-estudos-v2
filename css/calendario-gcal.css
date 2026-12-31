@@ -652,7 +652,7 @@ body.gc-full #cal {
 }
 .gc-add:hover { background: color-mix(in srgb, var(--gc-acc) 12%, transparent); }
 
-/* interruptor "Mostrar tarefas sem data" da lista lateral */
+/* interruptor "Somente tarefas sem data" da lista lateral */
 .gc-nodate {
   display: flex;
   align-items: center;

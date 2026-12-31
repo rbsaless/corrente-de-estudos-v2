@@ -1,14 +1,14 @@
 # Changelog
 
-## Calendário: opção de mostrar tarefas sem data (2026-12-31)
+## Calendário: opção "Somente tarefas sem data" (2026-12-31)
 
-- Novo interruptor "Mostrar tarefas sem data" na lista lateral de
+- Novo interruptor "Somente tarefas sem data" na lista lateral de
   tarefas do Calendário, embaixo de "Adicionar uma tarefa".
-  Desligado, a lista fica como sempre, só com tarefas com data.
-  Ligado, as tarefas sem data aparecem numa seção "Sem data" no
-  topo da lista, com a quantidade, respeitando o filtro de matéria
+  Desligado, a lista fica como sempre, só com tarefas com data,
+  agrupadas por dia. Ligado, a lista mostra somente as tarefas
+  sem data, com a quantidade, respeitando o filtro de matéria
   escolhido; clicar abre a edição e a caixinha conclui, igual às
-  outras tarefas.
+  outras tarefas. As concluídas acompanham o modo escolhido.
 - A escolha fica guardada só neste aparelho e volta ao abrir; não
   entra nos dados sincronizados, então não gera conflito nem mexe
   em nenhuma tarefa (nenhuma ganha data sozinha). Só exibição.

@@ -157,27 +157,33 @@ test("hoje do mês vizinho não fica apagado; vizinho comum continua", () => {
   assert.match(css, /\.gc-cell\.today \{ opacity: 1; \}/);
 });
 
-test("sem data: desligado esconde, ligado mostra no topo com contagem", () => {
+test("sem data: desligado só com data, ligado somente sem data", () => {
   const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
   const items = [
     { s: subj, x: { id: "a", name: "Com data", date: "2026-12-30", time: "", done: false } },
     { s: subj, x: { id: "b", name: "Sem data um", date: "", time: "", done: false } },
     { s: subj, x: { id: "c", name: "Sem data dois", done: false } },
     { s: subj, x: { id: "d", name: "Sem data feita", date: "", done: true, doneAt: "2026-12-29" } },
+    { s: subj, x: { id: "e", name: "Com data feita", date: "2026-12-28", done: true, doneAt: "2026-12-28" } },
   ];
   const off = mount({}, { items });
   assert.match(off.el.innerHTML, /data-a='gcnodate' aria-pressed='false'/);
-  assert.match(off.el.innerHTML, /Mostrar tarefas sem data \(2\)/);
+  assert.match(off.el.innerHTML, /Somente tarefas sem data \(2\)/);
   assert.doesNotMatch(off.el.innerHTML, /Sem data um/);
+  assert.doesNotMatch(off.el.innerHTML, /Sem data feita/);
   assert.match(off.el.innerHTML, /Com data/);
+  assert.match(off.el.innerHTML, /Com data feita/);
   const on = mount({ "corrente-gc-nodate": "1" }, { items });
   assert.match(on.el.innerHTML, /data-a='gcnodate' aria-pressed='true'/);
   assert.match(on.el.innerHTML, /Sem data \(2\)/);
-  const tl = on.el.innerHTML.split("class='gc-tl'")[1];
-  assert.ok(tl.indexOf("Sem data (2)") < tl.indexOf("Com data"),
-    "seção sem data fica no topo da lista");
   assert.match(on.el.innerHTML, /Sem data um/);
   assert.match(on.el.innerHTML, /Sem data dois/);
+  assert.match(on.el.innerHTML, /Sem data feita/);
+  /* ligado é SOMENTE sem data na lista: nada com data, nem concluída
+     (na grade do mês a tarefa com data continua no dia dela) */
+  const tl = on.el.innerHTML.split("class='gc-tl'")[1];
+  assert.doesNotMatch(tl, /Com data/);
+  assert.doesNotMatch(tl, /Anteriores/);
   /* clicável/concluível igual às outras: mesma linha e caixinha */
   assert.match(on.el.innerHTML, /gc-tr wk-tc' data-sid='s1' data-tid='b'/);
   assert.match(on.el.innerHTML, /data-a='ctog' data-id='s1' data-tid='b'/);
@@ -186,6 +192,16 @@ test("sem data: desligado esconde, ligado mostra no topo com contagem", () => {
   assert.strictEqual(on.store["corrente-gc-nodate"], "0");
   assert.doesNotMatch(on.el.innerHTML, /Sem data um/);
   assert.doesNotMatch(src, /gcnodate[\s\S]{0,200}save\(\)/);
+});
+
+test("somente sem data sem nenhuma: mensagem clara, sem vazar com data", () => {
+  const subj = { id: "s1", name: "Programação", color: "#111", days: {} };
+  const items = [
+    { s: subj, x: { id: "a", name: "Com data", date: "2026-12-30", done: false } },
+  ];
+  const { el } = mount({ "corrente-gc-nodate": "1" }, { items });
+  assert.match(el.innerHTML, /Nenhuma tarefa sem data pendente/);
+  assert.doesNotMatch(el.innerHTML.split("class='gc-tl'")[1], /Com data/);
 });
 
 test("sem data respeita o filtro de matéria", () => {
@@ -210,8 +226,8 @@ test("nenhuma faixa de período no mensal (funcionalidade rejeitada fora)", () =
 });
 
 test("cache-busting dos arquivos alterados", () => {
-  assert.match(index, /css\/calendario-gcal\.css\?v=10/);
-  assert.match(index, /js\/calendario-gcal\.js\?v=10/);
+  assert.match(index, /css\/calendario-gcal\.css\?v=11/);
+  assert.match(index, /js\/calendario-gcal\.js\?v=11/);
 });
 
 console.log("\n" + passed + " testes passaram.");

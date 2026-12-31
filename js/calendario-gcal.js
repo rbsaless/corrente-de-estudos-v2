@@ -17,7 +17,7 @@
     /* "Mostrar todas as tarefas": preferência só deste aparelho,
        fora do estado sincronizado (não gera conflito nem sync) */
     showAll = ls("corrente-gc-showall") === "1",
-    /* "Mostrar tarefas sem data" na lista lateral: idem, só aparelho */
+    /* "Somente tarefas sem data" na lista lateral: idem, só aparelho */
     showNoDate = ls("corrente-gc-nodate") === "1",
     TF = "all",
     showDone = false,
@@ -237,32 +237,39 @@
       fut = open.filter((o) => o.x.date && o.x.date >= t),
       nod = open.filter((o) => !o.x.date);
     let list = "";
-    if (showNoDate && nod.length)
-      list += `<div class='gc-tsec nodate'>Sem data (${nod.length})</div>${nod.map((o) => tRow(o.s, o.x, t)).join("")}`;
-    if (late.length)
-      list += `<div class='gc-tsec late'>Anteriores</div>${late.map((o) => tRow(o.s, o.x, t)).join("")}`;
-    const days = [...new Set(fut.map((o) => o.x.date))];
-    days.forEach((k) => {
-      list += `<div class='gc-tsec'>${dLong(k, t)}</div>${fut
-        .filter((o) => o.x.date === k)
-        .map((o) => tRow(o.s, o.x, t))
-        .join("")}`;
-    });
-    if (!list)
-      list = `<p class='gc-te'>${nod.length && !showNoDate ? "Nenhuma tarefa com data pendente." : "Nenhuma tarefa pendente. 🎉"}</p>`;
-    const dn = done
+    if (showNoDate) {
+      /* ligado = SOMENTE sem data; nada com data entra na lista */
+      if (nod.length)
+        list = `<div class='gc-tsec nodate'>Sem data (${nod.length})</div>${nod.map((o) => tRow(o.s, o.x, t)).join("")}`;
+      else list = `<p class='gc-te'>Nenhuma tarefa sem data pendente. 🎉</p>`;
+    } else {
+      if (late.length)
+        list += `<div class='gc-tsec late'>Anteriores</div>${late.map((o) => tRow(o.s, o.x, t)).join("")}`;
+      const days = [...new Set(fut.map((o) => o.x.date))];
+      days.forEach((k) => {
+        list += `<div class='gc-tsec'>${dLong(k, t)}</div>${fut
+          .filter((o) => o.x.date === k)
+          .map((o) => tRow(o.s, o.x, t))
+          .join("")}`;
+      });
+      if (!list)
+        list = `<p class='gc-te'>${nod.length ? "Nenhuma tarefa com data pendente." : "Nenhuma tarefa pendente. 🎉"}</p>`;
+    }
+    /* concluídas acompanham o modo: ligado só sem data, desligado só com data */
+    const doneMode = done.filter((o) => (showNoDate ? !o.x.date : !!o.x.date));
+    const dn = doneMode
       .sort((a, b) =>
         String(b.x.doneAt || "").localeCompare(String(a.x.doneAt || "")),
       )
       .slice(0, 30);
-    const doneSec = done.length
-      ? `<details class='gc-td' data-gc-det${showDone ? " open" : ""}><summary>Concluídas (${done.length})</summary>${dn.map((o) => tRow(o.s, o.x, t)).join("")}</details>`
+    const doneSec = doneMode.length
+      ? `<details class='gc-td' data-gc-det${showDone ? " open" : ""}><summary>Concluídas (${doneMode.length})</summary>${dn.map((o) => tRow(o.s, o.x, t)).join("")}</details>`
       : "";
     return `<aside class='gc-tasks' aria-label='Tarefas'>
  <div class='gc-th'><div><span class='gc-tl2'>TAREFAS</span><label class='gc-sel'><select id='gc-tf' aria-label='Filtrar por matéria'><option value='all'>Todas as matérias</option>${A.map((s) => `<option value='${s.id}'${s.id === TF ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class='gc-car'>${I.caret}</span></label></div>
  ${tasksOnly ? "" : `<button type='button' class='gc-ib sm' data-a='gctasks' aria-label='Fechar tarefas'>${I.close}</button>`}</div>
  <button type='button' class='gc-add' data-a='gcadd'>${I.addTask}<span>Adicionar uma tarefa</span></button>
- <button type='button' class='gc-nodate${showNoDate ? " on" : ""}' data-a='gcnodate' aria-pressed='${showNoDate}' title='Mostrar também as tarefas sem data, no topo da lista'><span class='gc-sw' aria-hidden='true'><i></i></span><span>Mostrar tarefas sem data${nod.length ? ` (${nod.length})` : ""}</span></button>
+ <button type='button' class='gc-nodate${showNoDate ? " on" : ""}' data-a='gcnodate' aria-pressed='${showNoDate}' title='Ligado, a lista mostra somente as tarefas sem data'><span class='gc-sw' aria-hidden='true'><i></i></span><span>Somente tarefas sem data${nod.length ? ` (${nod.length})` : ""}</span></button>
  <div class='gc-tl'>${list}${doneSec}</div></aside>`;
   }
 
