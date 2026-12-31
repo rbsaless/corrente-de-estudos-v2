@@ -163,7 +163,8 @@
         const d = addD(start, r * 7 + c),
           k = fmt(d);
         if (wkSet && wkSet.has(k)) inW = true;
-        row += `<button type='button' class='gc-md${d.getMonth() !== m - 1 ? " out" : ""}${k === t ? " today" : ""}${k === calSel && k !== t ? " sel" : ""}' data-a='gcgo' data-k='${k}' aria-label='${d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}'>${d.getDate()}</button>`;
+        /* hoje nunca leva "out" (apagado), mesmo sendo do mês vizinho */
+        row += `<button type='button' class='gc-md${d.getMonth() !== m - 1 && k !== t ? " out" : ""}${k === t ? " today" : ""}${k === calSel && k !== t ? " sel" : ""}' data-a='gcgo' data-k='${k}' aria-label='${d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}'>${d.getDate()}</button>`;
       }
       body += `<div class='gc-mr${inW ? " wk" : ""}'>${row}</div>`;
     }
@@ -284,7 +285,9 @@
           ({ s, x }) =>
             `<div class='gc-chip mc${x.done ? " dn" : ""}' ${itemAttr(s, x)} style='${stl(s)}' title='${esc(s.name)}: ${xn(x).replace(/<[^>]*>/g, "")}'>${x.time ? `<em>${esc(x.time)}</em> ` : ""}<span>${recMark(x)}${xn(x)}</span></div>`,
         ).join("");
-      cells += `<div class='cd gc-cell${k === t ? " today" : ""}${k === calSel ? " sel" : ""}${d.getMonth() !== m - 1 ? " out" : ""}' data-a='cday' data-k='${k}' style='${tot ? `--heat:${Math.min(16, Math.max(3, Math.round((tot / 120) * 16)))}%` : ""}' aria-label='${br(k)}: ${L.length} tarefa${pl(L.length)}'>
+      /* hoje nunca leva "out": a classe apaga a célula inteira
+         (.cd.out em base.css), mesmo quando hoje é do mês vizinho */
+      cells += `<div class='cd gc-cell${k === t ? " today" : ""}${k === calSel ? " sel" : ""}${d.getMonth() !== m - 1 && k !== t ? " out" : ""}' data-a='cday' data-k='${k}' style='${tot ? `--heat:${Math.min(16, Math.max(3, Math.round((tot / 120) * 16)))}%` : ""}' aria-label='${br(k)}: ${L.length} tarefa${pl(L.length)}'>
  <div class='gc-dh'>${i < 7 ? `<span class='gc-wl'>${DIAS[i].toUpperCase()}.</span>` : ""}<span class='gc-dn'>${d.getDate() === 1 ? d.getDate() + " " + mAb(d.getMonth()) : d.getDate()}</span></div>${mk ? `<span class='gc-mk'>${mk}</span>` : ""}
  <div class='gc-cc'>${chips}</div></div>`;
     }

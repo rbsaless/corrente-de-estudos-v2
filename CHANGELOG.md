@@ -1,5 +1,17 @@
 # Changelog
 
+## Calendário: dia de hoje nunca escurecido (2026-12-31)
+
+- Correção visual: quando hoje aparecia na grade como dia do mês
+  vizinho (ex.: 31 de dezembro na grade de janeiro), ele recebia o
+  tratamento apagado dos dias de outro mês e as tarefas ficavam com
+  as cores mortas. Agora hoje nunca fica escurecido, no mensal e no
+  mini calendário, mantendo o círculo de destaque; os demais dias
+  de outro mês continuam apagados como antes. Na visão semanal
+  hoje já não era apagado. Só exibição, nenhum dado muda.
+- Teste em `tests/calendario-mostrar-todas.test.js`. Sem APK novo:
+  fechar e abrir o aplicativo já pega a versão web nova.
+
 ## Calendário: interruptor "Mostrar todas as tarefas" (2026-12-31)
 
 - Novo interruptor na barra superior do Calendário. Ligado, cada dia

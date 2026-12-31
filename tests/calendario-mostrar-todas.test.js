@@ -16,7 +16,8 @@ const css = fs.readFileSync(
 const index = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 
 /* monta o calendário mensal sintético com 11 tarefas num dia só */
-function mount(stored) {
+function mount(stored, opts) {
+  opts = opts || {};
   const subj = { id: "s1", name: "Programação", color: "#6C5CE7", days: {} };
   const items = Array.from({ length: 11 }, (_, i) => ({
     s: subj,
@@ -50,7 +51,7 @@ function mount(stored) {
     fmt, parse, addD,
     monday: (d) => addD(d, -((d.getUTCDay() + 6) % 7)),
     diff: (a, b) => Math.round((parse(b) - parse(a)) / 864e5),
-    now: () => parse("2026-12-30"),
+    now: () => parse(opts.now || "2026-12-30"),
     esc: (t) => String(t),
     xn: (x) => x.name,
     br: (k) => k,
@@ -60,7 +61,7 @@ function mount(stored) {
     dayTop: () => "",
     dayStudy: () => "",
     curPage: "relatorio", rTab: "cal",
-    calM: "2026-12", calSel: "2026-12-30", calV: "month",
+    calM: opts.calM || "2026-12", calSel: opts.calSel || "2026-12-30", calV: "month",
     calW: "2026-12-28", wkScroll: null,
   };
   sandbox.window = sandbox;
@@ -135,9 +136,30 @@ test("CSS: mensal cresce e rola a página; semanal libera a faixa", () => {
   assert.match(css, /\.gc-mg \{[^}]*grid-template-columns:\s*repeat\(7, minmax\(0, 1fr\)\)/);
 });
 
+test("hoje do mês vizinho não fica apagado; vizinho comum continua", () => {
+  /* foto do usuário: hoje 31/12 na grade de janeiro */
+  const { el } = mount({}, {
+    now: "2026-12-31", calM: "2027-01", calSel: "2027-01-04",
+  });
+  const cell = (k) =>
+    el.innerHTML.match(new RegExp("class='cd gc-cell([^']*)' data-a='cday' data-k='" + k + "'"))[1];
+  assert.match(cell("2026-12-31"), / today/);
+  assert.doesNotMatch(cell("2026-12-31"), / out/);
+  assert.match(cell("2026-12-30"), / out/);
+  assert.doesNotMatch(cell("2026-12-30"), / today/);
+  /* mini calendário: mesmo cuidado */
+  const mini = (k) =>
+    el.innerHTML.match(new RegExp("class='gc-md([^']*)' data-a='gcgo' data-k='" + k + "'"))[1];
+  assert.match(mini("2026-12-31"), / today/);
+  assert.doesNotMatch(mini("2026-12-31"), / out/);
+  assert.match(mini("2026-12-30"), / out/);
+  /* trava no CSS contra o opacity de .cd.out (base.css) */
+  assert.match(css, /\.gc-cell\.today \{ opacity: 1; \}/);
+});
+
 test("cache-busting dos arquivos alterados", () => {
-  assert.match(index, /css\/calendario-gcal\.css\?v=8/);
-  assert.match(index, /js\/calendario-gcal\.js\?v=8/);
+  assert.match(index, /css\/calendario-gcal\.css\?v=9/);
+  assert.match(index, /js\/calendario-gcal\.js\?v=9/);
 });
 
 console.log("\n" + passed + " testes passaram.");
