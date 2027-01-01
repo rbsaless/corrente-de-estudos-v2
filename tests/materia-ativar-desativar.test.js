@@ -1,5 +1,5 @@
 /* Testes: ordenação do Planejado × realizado (maior tempo estudado primeiro)
-   e ativar/desativar matéria no Plano semanal sugerido.
+   e ausência da lista de chips de matérias no Plano semanal sugerido.
    Rode: node tests/materia-ativar-desativar.test.js — dados sintéticos. */
 "use strict";
 const assert = require("node:assert");
@@ -57,13 +57,10 @@ test("matéria antiga sem flag é ativa", () => {
   assert.ok(mount([s]).includes("Spiritual"));
 });
 
-test("controle no plano semanal: chips com escurecida e handler que alterna arch", () => {
-  assert.ok(rel.includes("function plTogHtml()"));
-  assert.ok(rel.includes('data-a="pltog"'));
-  assert.ok(rel.includes("opacity:.4;filter:grayscale(1)"), "desativada escurecida");
-  assert.ok(rel.includes("s.arch = !s.arch"), "alterna o arquivamento existente");
-  assert.ok(rel.includes("${plTogHtml()}${bar}"), "controle dentro do Plano semanal sugerido");
-  assert.ok(rel.includes("Nenhuma matéria ativa"), "controle continua visível sem matéria ativa");
+test("sem lista de chips de matérias no Plano semanal sugerido", () => {
+  assert.ok(!rel.includes("plTogHtml"), "função dos chips removida");
+  assert.ok(!rel.includes('data-a="pltog"'), "handler dos chips removido");
+  assert.ok(!rel.includes("Matérias: toque para ativar ou desativar"), "texto da lista removido");
 });
 
 test("desativada fora da distribuição do plano (planBuild/plSkip já filtram arch)", () => {

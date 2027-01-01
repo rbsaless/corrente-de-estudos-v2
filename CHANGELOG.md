@@ -1,5 +1,14 @@
 # Changelog
 
+## Plano semanal: retirada da lista de matérias (2027-01-01)
+
+- Correção: saiu a lista de chips de matérias do Plano semanal
+  sugerido, que não tinha antes. O resto ficou como estava:
+  layout original e apenas o botão simples de ativar/desativar
+  o plano semanal.
+- Arquivar matéria continua existindo onde já existia, nas
+  telas de matérias.
+
 ## Plano semanal: botão simples de ativar/desativar (2027-01-01)
 
 - Correção: o Plano semanal sugerido voltou a ficar exatamente
@@ -16,12 +25,6 @@
 - No Acompanhar - Resumo, o "Planejado × realizado por matéria"
   agora ordena do maior para o menor tempo de estudo realizado
   (empate: meta maior, depois nome).
-- No Plano semanal sugerido entrou o controle de matérias: toque
-  numa matéria para ativar ou desativar. Desativada fica escurecida
-  no controle e some do planejamento e das listas ativas (é o
-  arquivamento que já existia). Nada é apagado: histórico, tarefas
-  e sessões continuam guardados e o tempo dela continua contando
-  nos totais. Tocar de novo reativa e volta tudo ao normal.
 
 ## Resumo: comparação de mesmo período (2027-01-01)
 
