@@ -570,7 +570,7 @@ function renderLvl() {
     risk = false;
   el.title = ato[1];
   el.classList.toggle("risk", risk);
-  el.innerHTML = `<div class="lvb" aria-hidden="true">Nível<b>${L.n}</b></div><div class="lvm"><div class="lvn">Nível ${L.n}/${NOMES.length} · ${esc(NOMES[L.n - 1])}</div><div class="lva">${ato[0]}</div>
+  el.innerHTML = `<div class="lvb" aria-hidden="true">Nível<b>${L.n}</b></div><div class="lvm"><div class="lvn">Nível ${L.n}/${NOMES.length} · ${esc(NOMES[L.n - 1])} · recorde: nível ${Math.max(S.lvRec || 0, L.n, ((S.dif && S.dif.h) || []).reduce((a, x) => Math.max(a, x.lv || 0), 0))}</div><div class="lva">${ato[0]}</div>
  <div class="bar" role="progressbar" aria-label="Progresso do nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div style="width:${pct}%"></div></div>
  <div class="lvx">${L.need ? `${L.r} / ${L.need} XP · faltam ${L.need - L.r} para ${esc(NOMES[L.n])}` : "Nível máximo alcançado"} · ${xp} XP na sequência${R.xb > 0 ? ` · inclui +${R.xb} de bônus ⚡` : ""}${R.lo > 0 ? ` · −${R.lo} por punição` : ""}</div>
  ${risk ? `<div class="lvr" role="alert">⚠️ Seu XP está em risco! Estude hoje ou ele zera à meia-noite.</div>` : xp === 0 ? `<div class="lvx">Estude hoje para começar a ganhar XP. Ele só cai com ociosidade (lazer zerado) e punições.</div>` : ""}</div>`;

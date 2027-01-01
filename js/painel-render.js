@@ -751,6 +751,7 @@ document.addEventListener("click", (e) => {
     drawTm();
   } else if (a === "rd") recDet(b.dataset.k);
   else if (a === "rback") records();
+  else if (a === "rv") { localStorage.setItem("corrente-recordes-visao", b.dataset.v); records(); }
   else if (a === "arq") {
     s.arch = !s.arch;
     save();
@@ -2511,22 +2512,41 @@ function records(q) {
     if (nw.length) setTimeout(() => toast(nw.join(" · ")), 2800);
     return;
   }
+  const lvRec = Math.max(S.lvRec || 0, (S.dif && S.dif.h || []).reduce((a, x) => Math.max(a, x.lv || 0), 0), typeof lvInfo === "function" && typeof xpRun === "function" ? lvInfo(xpRun().xp).n : 0);
+  if (lvRec > (S.lvRec || 0)) { S.lvRec = lvRec; save(); }
+  const IT = [
+    ["Sequências", R.gstreak.v + " dias", "Streak geral", "Maior sequência de dias batendo o mínimo do nível. " + R.gstreak.l, "gstreak"],
+    ["Sequências", R.streak.v + " dias", "Maior streak por matéria", "Maior sequência de dias estudando a mesma matéria: " + esc(R.streak.l), "streak"],
+    ["Sequências", R.cst ? R.cst.v + " dias" : "—", "Constância", "Maior sequência com pelo menos 15 minutos por dia. " + (R.cst ? R.cst.l : ""), "cst"],
+    ["Sequências", R.iron ? R.iron.v + " dias" : "—", "Hábito de ferro", "Maior sequência estudando por volta do mesmo horário. " + (R.iron ? R.iron.l : ""), "iron"],
+    ["Nível", "Nível " + lvRec, "Recorde de nível", "Maior nível que você já alcançou."],
+    ["Tempo", hh(R.day.v), "Maratona", "Dia em que você mais estudou. " + R.day.l, "day"],
+    ["Tempo", R.focus ? hh(R.focus.v) : "—", "Foco absoluto", "Maior bloco contínuo sem parar. " + (R.focus ? R.focus.l : ""), "focus"],
+    ["Tempo", hh(R.tot.v), "Tempo total acumulado", "Soma de todo o estudo registrado.", "tot"],
+    ["Tempo", ks.length + " dias", "Dias estudados", "Quantidade de dias com algum estudo."],
+    ["Tempo", ev.length + " blocos", "Blocos registrados", "Quantidade de sessões de estudo registradas."],
+    ["Ritmo", hh(R.week.v) + "/dia", "Maior média semanal", "Semana com maior média de estudo por dia. Semana de " + R.week.l, "week"],
+    ["Ritmo", hh(R.month.v) + "/dia", "Maior média mensal", "Mês com maior média de estudo por dia. " + R.month.l, "month"],
+    ["Ritmo", hh(tot / ks.length), "Média por dia estudado", "Tempo total dividido pelos dias em que você estudou."],
+    ["Matérias", esc(fav[1]), "Matéria favorita", "Matéria com mais tempo acumulado: " + hh(fav[0])],
+    ["Matérias", R.pol.v + " matérias", "Polímata", "Maior quantidade de matérias estudadas no mesmo dia. " + R.pol.l, "pol"],
+    ["Matérias", tp + " tópicos", "Tópicos concluídos", "Quantidade de tópicos marcados como concluídos."],
+    ["Anos", hh(R.yh.v), "Ano mais estudado", "Ano com maior tempo total. " + R.yh.l, "yh"],
+    ["Anos", R.yd.v + " dias", "Ano com mais dias estudados", "Ano em que você estudou em mais dias. " + R.yd.l, "yd"],
+    ["Anos", hh(R.ya.v) + "/dia", "Maior média diária do ano", "Ano com maior média por dia. " + R.ya.l, "ya"],
+  ];
+  const rv = localStorage.getItem("corrente-recordes-visao") || "original";
+  const tabs = `<div class="row" style="gap:6px;justify-content:flex-start;margin:8px 0">${[["original", "Original"], ["v1", "V1 · Lista explicada"], ["v2", "V2 · Por tema"]].map(([v, n]) => `<button class="btn${rv === v ? " main" : ""}" data-a="rv" data-v="${v}">${n}</button>`).join("")}</div>`;
+  const orig = `<div><h3>Destaques</h3><div class="tro">${C("Nível " + lvRec, "Recorde de nível")}${C(R.gstreak.v + " dias", `Streak geral · ${R.gstreak.l}`, "gstreak")}${C(R.streak.v + " dias", `Maior streak por matéria · ${esc(R.streak.l)}`, "streak")}${C(hh(R.day.v), `Maratona · ${R.day.l}`, "day")}${R.focus ? C(hh(R.focus.v), `Foco absoluto (bloco contínuo) · ${R.focus.l}`, "focus") : ""}${C(hh(R.week.v) + "/dia", `Maior média semanal · sem. de ${R.week.l}`, "week")}${C(hh(R.month.v) + "/dia", `Maior média mensal · ${R.month.l}`, "month")}${C(esc(fav[1]), `Matéria favorita · ${hh(fav[0])}`)}${C(R.pol.v + " matérias", `Polímata · ${R.pol.l}`, "pol")}${R.cst ? C(R.cst.v + " dias", `Constância (15 min/dia) · ${R.cst.l}`, "cst") : ""}${R.iron ? C(R.iron.v + " dias", `Hábito de ferro · por volta das ${R.iron.l}`, "iron") : ""}</div></div>
+ <div><h3>Estatísticas gerais</h3><div class="tro">${C(hh(R.tot.v), "Tempo total acumulado", "tot")}${C(hh(tot / ks.length), "Média por dia estudado")}${C(ks.length, "Dias estudados")}${C(ev.length, "Blocos registrados")}${ev.length ? C(hh(evm / ev.length), "Bloco médio") : ""}${C(G.length - pz.length, "Matéria-dias sem pausa (1 bloco)")}${C(pz.length, "Matéria-dias com pausas")}${C(hh(gap), "Tempo total em pausas")}${C(early.size + " / " + night.size, "Dias madrugador / coruja")}${C(fw, "Fins de semana produtivos")}${C(tp, "Tópicos concluídos")}</div></div>
+ <div><h3>Estatísticas anuais</h3><div class="tro">${C(hh(R.yh.v), `Ano mais estudado · ${R.yh.l}`, "yh")}${C(R.yd.v + " dias", `Ano com mais dias estudados · ${R.yd.l}`, "yd")}${C(hh(R.ya.v) + "/dia", `Maior média diária do ano · ${R.ya.l}`, "ya")}${R.ys ? C(R.ys.v + " dias", `Maior streak num ano · ${R.ys.l}`, "ys") : ""}${R.ym ? C(hh(R.ym.v), `Matéria do ano · ${R.ym.l}`, "ym") : ""}${R.yb ? C(hh(R.yb.v), `Melhor mês de um ano · ${R.yb.l}`, "yb") : ""}${R.yk ? C(R.yk.v + " blocos", `Ano com mais blocos · ${R.yk.l}`, "yk") : ""}</div></div>`;
+  const v1 = IT.map(([g, v, n, d, k]) => `<div class="mgs" style="margin:8px 0"${k ? ` data-a="rd" data-k="${k}" role="button" style="cursor:pointer"` : ""}><div class="row"><b>${n}</b><b>${v}</b></div><p class="sub" style="margin:4px 0 0">${d}</p></div>`).join("");
+  const v2 = [...new Set(IT.map((x) => x[0]))].map((g) => `<div><h3>${g}</h3><div class="tro">${IT.filter((x) => x[0] === g).map(([_, v, n, d, k]) => C(v, n + " — " + d, k)).join("")}</div></div>`).join("");
   $("#dlBody").style.setProperty("--c", "var(--flame)");
   $("#dlBody").innerHTML =
-    `<div class="row"><h2 style="margin:0">🏆 Recordes</h2><button class="ghost" data-a="close">Fechar</button></div>
- <div><h3>Destaques</h3><div class="tro">${C(R.gstreak.v + " dias", `Streak geral · ${R.gstreak.l}`, "gstreak")}${C(R.streak.v + " dias", `Maior streak por matéria · ${esc(R.streak.l)}`, "streak")}${C(hh(R.day.v), `Maratona · ${R.day.l}`, "day")}${R.focus ? C(hh(R.focus.v), `Foco absoluto (bloco contínuo) · ${R.focus.l}`, "focus") : ""}${C(hh(R.week.v) + "/dia", `Maior média semanal · sem. de ${R.week.l}`, "week")}${C(hh(R.month.v) + "/dia", `Maior média mensal · ${R.month.l}`, "month")}${C(esc(fav[1]), `Matéria favorita · ${hh(fav[0])}`)}${C(R.pol.v + " matérias", `Polímata · ${R.pol.l}`, "pol")}${R.cst ? C(R.cst.v + " dias", `Constância (15 min/dia) · ${R.cst.l}`, "cst") : ""}${R.iron ? C(R.iron.v + " dias", `Hábito de ferro · por volta das ${R.iron.l}`, "iron") : ""}</div></div>
- <div><h3>Estatísticas gerais</h3><div class="tro">${C(hh(R.tot.v), "Tempo total acumulado", "tot")}${C(hh(tot / ks.length), "Média por dia estudado")}${C(ks.length, "Dias estudados")}${C(ev.length, "Blocos registrados")}${ev.length ? C(hh(evm / ev.length), "Bloco médio") : ""}${C(G.length - pz.length, "Matéria-dias sem pausa (1 bloco)")}${C(pz.length, "Matéria-dias com pausas")}${C(hh(gap), "Tempo total em pausas")}${C(early.size + " / " + night.size, "Dias madrugador / coruja")}${C(fw, "Fins de semana produtivos")}${C(tp, "Tópicos concluídos")}</div></div>
- <div><h3>Estatísticas anuais</h3><div class="tro">${C(hh(R.yh.v), `Ano mais estudado · ${R.yh.l}`, "yh")}${C(R.yd.v + " dias", `Ano com mais dias estudados · ${R.yd.l}`, "yd")}${C(hh(R.ya.v) + "/dia", `Maior média diária do ano · ${R.ya.l}`, "ya")}${R.ys ? C(R.ys.v + " dias", `Maior streak num ano · ${R.ys.l}`, "ys") : ""}${R.ym ? C(hh(R.ym.v), `Matéria do ano · ${R.ym.l}`, "ym") : ""}${R.yb ? C(hh(R.yb.v), `Melhor mês de um ano · ${R.yb.l}`, "yb") : ""}${R.yk ? C(R.yk.v + " blocos", `Ano com mais blocos · ${R.yk.l}`, "yk") : ""}</div>
- <h3>Comparativo ano a ano</h3>${ul(
-   YR.slice()
-     .reverse()
-     .map((y) => {
-       const pos = YR.slice()
-         .sort((a, b) => YM[b] - YM[a])
-         .indexOf(y);
-       return `${["🥇", "🥈", "🥉"][pos] || pos + 1 + "º"} <b>${y}</b> · ${hh(YM[y])} · ${YD[y]} dias (${Math.round((YD[y] / YL[y]) * 100)}%) · ${hh(YM[y] / YL[y])}/dia · streak ${YS[y] ? YS[y][0] : 0}${YB[y] ? " · " + YB[y] + " blocos" : ""}`;
-     }),
- )}<p class="sub">Medalha = classificação do ano por tempo total.</p></div>
+    `<div class="row"><h2 style="margin:0">🏆 Recordes</h2><button class="ghost" data-a="close">Fechar</button></div>${tabs}` +
+    (rv === "v1" ? v1 : rv === "v2" ? v2 : orig) +
+    `<div><h3>Comparativo ano a ano</h3>${ul(YR.slice().reverse().map((y) => { const pos = YR.slice().sort((a, b) => YM[b] - YM[a]).indexOf(y); return `${["🥇", "🥈", "🥉"][pos] || pos + 1 + "º"} <b>${y}</b> · ${hh(YM[y])} · ${YD[y]} dias (${Math.round((YD[y] / YL[y]) * 100)}%) · ${hh(YM[y] / YL[y])}/dia · streak ${YS[y] ? YS[y][0] : 0}${YB[y] ? " · " + YB[y] + " blocos" : ""}`; }))}<p class="sub">Medalha = classificação do ano por tempo total.</p></div>
  <div><h3>Galeria de conquistas</h3>${gal}</div>`;
   if (!$("#dlg").open) $("#dlg").showModal();
 }
