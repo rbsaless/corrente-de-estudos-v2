@@ -1546,7 +1546,7 @@ function stkSets() {
     std = new Set();
   S.subjects.forEach((s) =>
     Object.keys(s.days).forEach((d) => {
-      if (d > k.zeroAt && stkQ(d)) std.add(d);
+      if (d > k.zeroAt && (stkQ(d) || (d >= "2026-12-28" && stkTot(d) >= 60))) std.add(d); /* regra da queda: 60+ já conta */
     }),
   );
   /* Dia com queda de nível conta na streak como dia cumprido. */
@@ -1565,7 +1565,7 @@ function stkToday() {
   const t = fmt(now()),
     m = Math.round(stkTot(t)),
     n = stkMin(t);
-  return `${m}/${n} min${m >= n ? " ✓" : ""}`;
+  return `${m}/${n} min${m >= n ? " ✓" : m >= 60 ? " · já conta (60+)" : ""}`;
 }
 /* V92: dia terminou abaixo de −10h => streak (acima), dívida de lazer (saldo negativo + dívida de estudo) e Elos zerados */
 function stkWipe(d, sk) {
