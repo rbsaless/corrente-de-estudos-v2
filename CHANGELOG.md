@@ -1,5 +1,15 @@
 # Changelog
 
+## Linha do tempo: no plano / fora do plano (2027-01-01)
+
+- Ao editar um bloco da linha do tempo, dá para mudar se aquele
+  estudo estava no plano ou fora do plano, dos dois lados.
+- Fora do plano aparece marcado na linha do tempo.
+- Marcar "No plano" conta para streak/XP mesmo se a matéria
+  estava com importância zero naquele dia (minutos guardados em
+  dp); voltar para "Fora do plano" desfaz. Lazer/Elos estornados
+  e creditados de novo na troca.
+
 ## Classificação: setinhas de posição (2027-01-01)
 
 - Na classificação geral do Histórico e no Planejado × realizado

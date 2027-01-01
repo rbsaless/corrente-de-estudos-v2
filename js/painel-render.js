@@ -86,7 +86,7 @@ function dayStudy() {
     .map(
       ({ z, i }) => {
         const w = tlWhat(z);
-        return `<button type='button' class='srow dsb' style='--c:${z.s.color}' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}'${w ? ` title='${esc(w)}'` : ""}><span class='dsc'></span><b>${mhm(z.a)}–${mhm(Math.min(z.b, 1440))}</b><span class='sd'>${esc(z.s.name)}</span>${w ? `<span class='dsw'>· ${esc(w)}</span>` : ""}<span class='est'>${hh(Math.round(z.b - z.a))}</span></button>`;
+        return `<button type='button' class='srow dsb' style='--c:${z.s.color}' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}'${w ? ` title='${esc(w)}'` : ""}><span class='dsc'></span><b>${mhm(z.a)}–${mhm(Math.min(z.b, 1440))}</b><span class='sd'>${esc(z.s.name)}</span>${w ? `<span class='dsw'>· ${esc(w)}</span>` : ""}${z.q && z.q[2] ? `<span class='dsw'>· fora do plano</span>` : ""}<span class='est'>${hh(Math.round(z.b - z.a))}</span></button>`;
       },
     )
     .join("");
@@ -230,7 +230,7 @@ function wkStudy(days) {
         if (!(k in ss)) return;
         const m0 = a.getHours() * 60 + a.getMinutes(),
           m1 = fmt(b) === k ? b.getHours() * 60 + b.getMinutes() : 1440;
-        ss[k].push({ s, a: m0, b: Math.max(m1, m0 + 1), oa: x.a, ob: x.b });
+        ss[k].push({ s, a: m0, b: Math.max(m1, m0 + 1), oa: x.a, ob: x.b, q: x.q });
         sm[k] = (sm[k] || 0) + (m1 - m0);
       };
       let c = x.a;

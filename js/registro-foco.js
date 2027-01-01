@@ -14,7 +14,7 @@ const impAt = (x, d) => {
 };
 const plOf = (x, d) =>
   impAt(x, d) === 0
-    ? 0
+    ? Math.min(x.days[d] || 0, (x.dp && x.dp[d]) || 0)
     : Math.max(0, (x.days[d] || 0) - ((x.du && x.du[d]) || 0));
 const plTot = (d) => S.subjects.reduce((a, x) => a + plOf(x, d), 0);
 const allTot = (d) => S.subjects.reduce((a, x) => a + (x.days[d] || 0), 0);
@@ -58,8 +58,6 @@ function mkUnp(sid, ma, mb) {
   if (ss[2]) return toast("Esta sessão já é não planejada.");
   const a = new Date(ma),
     b = new Date(mb);
-  if (impAt(s, fmt(a)) === 0)
-    return toast("A matéria estava fora do plano nesse dia.");
   const parts = [];
   let c = a;
   while (fmt(c) < fmt(b)) {
@@ -69,8 +67,11 @@ function mkUnp(sid, ma, mb) {
   }
   parts.push([fmt(c), (b - c) / 6e4]);
   s.du = s.du || {};
+  s.dp = s.dp || {};
   parts.forEach(([d, m]) => {
     s.du[d] = Math.min(s.days[d] || 0, (s.du[d] || 0) + Math.round(m));
+    s.dp[d] = Math.max(0, (s.dp[d] || 0) - Math.round(m));
+    if (!s.dp[d]) delete s.dp[d];
   });
   ss[2] = 1;
   const z = lzCfg(),
@@ -148,6 +149,7 @@ function seForm(b) {
     cans: g ? val(g.cans, 3) : 0,
     dif: g ? val(g.dif, 3) : 0,
     rev: g && (g.rev === 1 || g.rev === 0) ? g.rev : null,
+    plano: q[2] || impAt(s, fmt(a)) === 0 ? 2 : 1,
   };
   const materias = S.subjects.filter((x) => !x.arch || x.id === s.id);
   $("#sBody").innerHTML =
@@ -169,6 +171,7 @@ function seForm(b) {
   ${seBtns("dif", [[1, "Fácil"], [2, "No ponto"], [3, "Pesado"]], "Dificuldade do conteúdo", true)}
  </div>
  ${seBtns("rev", [[1, "Sim, revisar"], [0, "Não precisa"]], "Preciso revisar isso?", true)}
+ ${seBtns("plano", [[1, "No plano"], [2, "Fora do plano"]], "Este estudo estava no plano ou fora do plano?", true)}
  <p class='sub' style='margin:0;font-size:.82rem'>Tudo opcional: tocar de novo desmarca. Tempo, streak e XP são recalculados.${q[2] ? "" : " Se mudar a matéria, a duração ou o dia, o lazer e os Elos desse bloco são estornados e creditados de novo."}${sePend.rev === 1 ? " Mudar a revisão para “Não precisa” não apaga as revisões já agendadas." : ""}</p>
  <div class='row'><button class='btn' data-se='cancel' ${at}>Cancelar</button><button class='btn main' data-se='save' ${at}>Salvar</button></div>`;
   const t0 = $("#se-t"),
@@ -259,6 +262,7 @@ $("#sdlg").addEventListener("click", (e) => {
       time: $("#se-t").value,
       dur,
       sid: $("#se-s").value,
+      unp: sePend && sePend.plano ? sePend.plano === 2 : undefined,
       log: {
         w: $("#se-w").value,
         f: sePend ? sePend.f : 0,

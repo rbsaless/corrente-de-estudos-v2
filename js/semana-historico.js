@@ -1215,14 +1215,20 @@ function sessEdit(s, q, o) {
     };
   const oldDur = Math.round((mb - ma) / 6e4),
     moved = ns !== s,
-    changed = dur !== oldDur || fmt(na) !== fmt(a0) || moved,
-    rf = changed ? lzRefundSess(s, q) : null,
     oldP = sessParts(a0, b0),
     newP = sessParts(na, nb),
-    unpOld = !!q[2],
-    /* trocar para matéria fora do plano nesse dia marca não planejada */
-    unp = unpOld || (moved && impAt(ns, fmt(na)) === 0);
-  if (unp) q[2] = 1;
+    q2Old = !!q[2],
+    unpOld = q2Old || impAt(s, fmt(a0)) === 0,
+    /* o.unp manda (linha do tempo: no plano / fora do plano, dos dois
+       lados); sem ele, trocar para matéria fora do plano marca fora */
+    unp =
+      o.unp !== undefined
+        ? !!o.unp
+        : !!q[2] || (moved && impAt(ns, fmt(na)) === 0),
+    changed =
+      dur !== oldDur || fmt(na) !== fmt(a0) || moved || unp !== unpOld,
+    rf = changed ? lzRefundSess(s, q) : null;
+  q[2] = unp ? 1 : 0;
   const clean = (x) => {
     x.du = x.du || {};
     Object.keys(x.days).forEach((d) => {
@@ -1238,14 +1244,26 @@ function sessEdit(s, q, o) {
   };
   s.du = s.du || {};
   ns.du = ns.du || {};
+  s.dp = s.dp || {};
+  ns.dp = ns.dp || {};
   oldP.forEach(([d, m]) => {
     s.days[d] = Math.max(0, (s.days[d] || 0) - Math.round(m));
     if (unpOld) s.du[d] = Math.max(0, (s.du[d] || 0) - Math.round(m));
+    if (!q2Old && impAt(s, d) === 0)
+      s.dp[d] = Math.max(0, (s.dp[d] || 0) - Math.round(m));
   });
   newP.forEach(([d, m]) => {
     ns.days[d] = (ns.days[d] || 0) + Math.round(m);
     if (unp) ns.du[d] = (ns.du[d] || 0) + Math.round(m);
+    /* no plano mesmo com importância zero: dp guarda os minutos que contam */
+    if (!unp && impAt(ns, d) === 0) ns.dp[d] = (ns.dp[d] || 0) + Math.round(m);
   });
+  [s, ns].forEach((x) =>
+    Object.keys(x.dp).forEach((d) => {
+      if (!x.dp[d] || !(x.days[d] > 0)) delete x.dp[d];
+      else if (x.dp[d] > x.days[d]) x.dp[d] = x.days[d];
+    }),
+  );
   clean(s);
   if (moved) {
     clean(ns);
@@ -1270,7 +1288,10 @@ function sessEdit(s, q, o) {
     if (unp) {
       g.u = 1;
       delete g.xb;
-    } else if (g.xb > 0) g.xb = xbCalc(dur);
+    } else {
+      delete g.u;
+      g.xb = xbCalc(dur);
+    }
   }
   let revNew = false;
   if (o.log) {
@@ -1308,7 +1329,7 @@ function sessEdit(s, q, o) {
   if (q.length > 4 && (+na !== ma || +nb !== mb)) q.length = 4; /* editou horário/duração: as pausas gravadas deixam de valer */
   q[0] = iso(na);
   q[1] = iso(nb);
-  if (rf && !unp && impAt(ns, fmt(na)) !== 0) {
+  if (rf && !unp) {
     const nid = q[3]
         ? lzGain(ns, dur, "timer")
         : lzGainD(ns, dur, "manual", fmt(na), true),
@@ -1377,8 +1398,8 @@ function renderDD() {
           span = fmt(r.b) !== k ? ` · termina em ${br(fmt(r.b))}` : "",
           at = `data-sid="${s.id}" data-ma="${+r.a}" data-mb="${+r.b}"`;
         return `<div class="hrow ddr" style="--c:${s.color}"><div class="hh2"><b>${esc(s.name)}${s.arch ? " (arquivada)" : ""}</b><span class="est">${r.q[3] ? "⏱ Cronômetro" : "🕒 Registro com horário"}${span}</span></div>
-   <div class="ddf"><label>Início<input type="time" data-dd="st" ${at} value="${hm(r.a)}"></label><label>Duração (min)<input type="number" min="1" max="1440" data-dd="du" ${at} value="${m}"></label><label>Término<input type="time" data-dd="en" ${at} value="${hm(r.b)}"></label><label>Tipo<select data-dd="pl" ${at}${off ? " disabled" : ""}><option value="1"${unp ? "" : " selected"}>Planejada</option><option value="0"${unp ? " selected" : ""}>Não planejada</option></select></label><button class="ghost danger" data-dd="delsess" ${at} aria-label="Excluir bloco">🗑 Excluir</button></div>
-   ${pausaTxt(r.q) ? `<div class="sub" style="margin:2px 0 0;font-size:.85rem">🕖 Começou às <b>${hm(sesRa(r.q))}</b> · ☕ ${pausaTxt(r.q)}: ${pausaHrs(r.q)}. O campo Início acima é o horário contado, já descontadas as pausas.</div>` : ""}${off ? '<div class="sub" style="margin:2px 0 0;font-size:.8rem">Matéria fora do plano neste dia: conta sempre como não planejada.</div>' : ""}${lgH(lgs(s, r.a.getHours()))}</div>`;
+   <div class="ddf"><label>Início<input type="time" data-dd="st" ${at} value="${hm(r.a)}"></label><label>Duração (min)<input type="number" min="1" max="1440" data-dd="du" ${at} value="${m}"></label><label>Término<input type="time" data-dd="en" ${at} value="${hm(r.b)}"></label><label>Tipo<select data-dd="pl" ${at}><option value="1"${unp ? "" : " selected"}>Planejada</option><option value="0"${unp ? " selected" : ""}>Não planejada</option></select></label><button class="ghost danger" data-dd="delsess" ${at} aria-label="Excluir bloco">🗑 Excluir</button></div>
+   ${pausaTxt(r.q) ? `<div class="sub" style="margin:2px 0 0;font-size:.85rem">🕖 Começou às <b>${hm(sesRa(r.q))}</b> · ☕ ${pausaTxt(r.q)}: ${pausaHrs(r.q)}. O campo Início acima é o horário contado, já descontadas as pausas.</div>` : ""}${off ? '<div class="sub" style="margin:2px 0 0;font-size:.8rem">Matéria fora do plano neste dia: só conta como planejada se você marcar Planejada.</div>' : ""}${lgH(lgs(s, r.a.getHours()))}</div>`;
       }
       const unp = off || (r.res > 0 && r.ru >= r.res - 0.5),
         mix = !off && r.ru > 0.5 && r.ru < r.res - 0.5,
@@ -1545,8 +1566,10 @@ document.addEventListener("change", (e) => {
         return;
       }
       s.du = s.du || {};
+      s.dp = s.dp || {};
       sessParts(a0, b0).forEach(([d, m]) => {
         s.du[d] = Math.max(0, (s.du[d] || 0) - Math.round(m));
+        if (impAt(s, d) === 0) s.dp[d] = (s.dp[d] || 0) + Math.round(m);
       });
       q[2] = 0;
       (S.log || []).forEach((x) => {

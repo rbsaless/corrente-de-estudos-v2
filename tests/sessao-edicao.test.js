@@ -58,10 +58,10 @@ vm.createContext(ctx);
 for (const f of ["painel-render.js", "semana-historico.js", "registro-foco.js"])
   vm.runInContext(fs.readFileSync(__dirname + "/../js/" + f, "utf8"), ctx);
 vm.runInContext(
-  ";globalThis.__x={sessEdit,seDurEnd,seEndTime,seForm,dayStudy,tlWhat,get sePend(){return sePend}};",
+  ";globalThis.__x={sessEdit,seDurEnd,seEndTime,seForm,dayStudy,tlWhat,plOf,get sePend(){return sePend}};",
   ctx,
 );
-const { sessEdit, seDurEnd, seEndTime, seForm, dayStudy, tlWhat } = ctx.__x;
+const { sessEdit, seDurEnd, seEndTime, seForm, dayStudy, tlWhat, plOf } = ctx.__x;
 
 /* bloco padrão: Cálculo, 2026-12-01 10:00–11:00 (60 min) */
 function fresh(logExtra) {
@@ -222,6 +222,35 @@ test("linha do tempo sem descrição fica como antes", () => {
   assert.ok(html.includes("Linha do tempo"));
   assert.ok(!html.includes("dsw"), html);
   assert.strictEqual(tlWhat({ s: { id: "s1" }, oa: new Date(2026, 11, 1, 10), ob: new Date(2026, 11, 1, 11) }), "");
+});
+
+test("linha do tempo: mudar no plano / fora do plano dos dois lados", () => {
+  const { s1, q, log } = fresh();
+  let r = sessEdit(s1, q, { ...base, unp: true });
+  assert.ok(!r.err);
+  assert.strictEqual(q[2], 1);
+  assert.strictEqual(s1.du["2026-12-01"], 60);
+  assert.strictEqual(plOf(s1, "2026-12-01"), 0);
+  assert.strictEqual(log.u, 1);
+  r = sessEdit(s1, q, { ...base, unp: false });
+  assert.ok(!r.err);
+  assert.strictEqual(q[2], 0);
+  assert.strictEqual(plOf(s1, "2026-12-01"), 60);
+  assert.strictEqual(log.u, undefined);
+});
+
+test("no plano mesmo com importância zero conta (dp)", () => {
+  const { s3 } = fresh();
+  const q = ["2026-12-01T10:00:00", "2026-12-01T11:00:00", 1];
+  s3.days["2026-12-01"] = 60; s3.du["2026-12-01"] = 60; s3.sessions = [q];
+  assert.strictEqual(plOf(s3, "2026-12-01"), 0);
+  const r = sessEdit(s3, q, { ...base, unp: false });
+  assert.ok(!r.err);
+  assert.strictEqual(s3.dp["2026-12-01"], 60);
+  assert.strictEqual(plOf(s3, "2026-12-01"), 60);
+  const r2 = sessEdit(s3, q, { ...base, unp: true });
+  assert.ok(!r2.err);
+  assert.strictEqual(plOf(s3, "2026-12-01"), 0);
 });
 
 console.log("\n" + passed + " testes passaram.");
