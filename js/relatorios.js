@@ -1056,6 +1056,7 @@ function rdDay(d) {
       );
     }
   }
+  o += rcSamePeriod(d, cur ? proj : null);
   /* 2. Comparações */
   const rows = [
     [cur ? "Hoje (até agora)" : "Este dia", tot, "var(--flame)", 1],
@@ -1431,6 +1432,7 @@ function rdWeek(d) {
         `🎯 Projeção = <b style="color:var(--ink)">${Math.round((proj / ref) * 100)}%</b> da referência.`,
       );
   }
+  o += rcSamePeriod(d, cur ? proj : null);
   /* Comparação */
   const rows = [
     [cur ? "Esta semana (até agora)" : "Esta semana", tot, "var(--flame)", 1],
@@ -1654,6 +1656,7 @@ function rdPer(d) {
         `➡️ Para igualar o ${RU[v]} anterior faltam <b style="color:var(--ink)">${hh(prev - tot)}</b> (≈${hh((prev - tot) / left)} por dia).`,
       );
   }
+  o += rcSamePeriod(d, cur ? proj : null);
   const rows = [[cur ? "Até agora" : "Total", tot, "var(--flame)", 1]];
   if (cur && proj > tot) rows.push(["Projeção", proj, "var(--flame)", 0.4]);
   rows.push([

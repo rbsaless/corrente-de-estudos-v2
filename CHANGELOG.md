@@ -1,5 +1,23 @@
 # Changelog
 
+## Resumo: comparação de mesmo período (2027-01-01)
+
+- O Acompanhar - Resumo ganhou, logo depois do ritmo/projeção, a
+  comparação de mesmo período com o ano anterior e com a média
+  histórica do mesmo trecho, no dia, na semana, no mês e no ano.
+  Trecho parcial compara trecho parcial equivalente (mês até hoje
+  com o mesmo mês do ano anterior até o mesmo dia, e assim por
+  diante). A média diz quantos anos entraram; ano em que o registro
+  ainda não tinha começado não entra na conta.
+- Na visão semanal são duas comparações separadas e rotuladas no
+  começo do ano: a semana de segunda a domingo (mesma semana do
+  ano) e a primeira semana do ano, de 1 a 7 de janeiro.
+- Cada comparação mostra a diferença em tempo e porcentagem, quanto
+  falta para empatar com o ano anterior ou com a média, os dias com
+  estudo no trecho e a projeção existente comparada com o período
+  cheio do ano anterior e com a média histórica. Só exibição: nenhum
+  dado é alterado.
+
 ## Editar estudo: matéria, captura e término ligado (2027-01-01)
 
 - A janela "Editar estudo" (pelo calendário) agora permite trocar a
