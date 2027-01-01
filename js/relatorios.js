@@ -2497,11 +2497,18 @@ const plTag = (c) => (c.tk ? " 📌" : "") + (c.lk ? " 🔒" : "");
 function plLock(k, sid, cur) {
   plMenu(k, sid, cur);
 }
+/* Ativar/desativar matéria (usa o arquivamento que já existe: desativada some do
+   planejamento e das listas ativas, mas histórico/tarefas continuam guardados) */
+function plTogHtml() {
+  const L = S.subjects.slice().sort((a, b) => (a.arch ? 1 : 0) - (b.arch ? 1 : 0));
+  if (!L.length) return "";
+  return `<div style="margin:8px 0"><p class="sub" style="margin:0 0 6px;font-size:.8rem">Matérias: toque para ativar ou desativar. Desativada fica escurecida e some do planejamento e das listas ativas; o histórico e as tarefas dela continuam guardados.</p><div style="display:flex;gap:6px;flex-wrap:wrap">${L.map((s) => `<button class="btn" data-a="pltog" data-sid="${esc(s.id)}" aria-pressed="${s.arch ? "false" : "true"}" title="${s.arch ? "Ativar" : "Desativar"} ${esc(s.name)}" style="display:inline-flex;align-items:center;gap:6px;max-width:100%;${s.arch ? "opacity:.4;filter:grayscale(1)" : ""}"><i style="width:10px;height:10px;border-radius:50%;background:${esc(s.color)};flex:none"></i><span style="overflow-wrap:anywhere">${esc(s.name)}${s.arch ? " · desativada" : ""}</span></button>`).join("")}</div></div>`;
+}
 function planHtml() {
   const P = planBuild(pOff),
     seg = `<div class="seg" role="group" aria-label="Semana"><button class="${pOff === 0 ? "on" : ""}" data-a="plnav" data-v="0">Esta semana</button><button class="${pOff === 1 ? "on" : ""}" data-a="plnav" data-v="1">Próxima semana</button></div>`;
   if (!P)
-    return `<div class="mgs"><h2>Plano semanal</h2><p class="sub">Adicione uma matéria para montar o plano.</p></div>`;
+    return `<div class="mgs"><h2>Plano semanal</h2>${plTogHtml()}<p class="sub">Nenhuma matéria ativa para montar o plano. Ative uma acima.</p></div>`;
   if (planSnapSync(P)) save();
   const t = fmt(now()),
     ex = exams(),
@@ -2601,7 +2608,7 @@ function planHtml() {
     )}${plLab("Tempo de tarefa sem estimativa (min)", `<input type="number" data-plcfg="est" min="15" max="240" step="15" value="${cfg.est}" style="width:90px" aria-label="Tempo padrão de tarefa sem estimativa">`)}${locked ? `<button class="btn" data-a="plunlock">Limpar travas da semana</button>` : ""}</div>`;
   return `<div class="mgs"><div class="ch"><h2 style="text-transform:none">Plano semanal sugerido</h2>${seg}</div>
  ${obj}${warn}
- <p class="sub" style="margin-top:0">${intro}</p>${bar}
+ <p class="sub" style="margin-top:0">${intro}</p>${plTogHtml()}${bar}
  <div class="pg">${days}</div>
  <div class="fa" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn main" data-a="plapply">Adicionar ao calendário</button></div>
  <p class="sub" style="margin:8px 0 0;font-size:.8rem">Só entram os blocos de estudo que ainda não existem no calendário (as tarefas 📌 já estão lá); os já criados mantêm o tempo. Para hoje, entra o que ainda falta. Toque num bloco de matéria para fixar ou mudar o tempo dele naquele dia (🔒); 0 = não estudar a matéria nesse dia.</p></div>
@@ -2609,12 +2616,21 @@ function planHtml() {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(
-    '[data-a="plnav"],[data-a="plapply"],[data-a="pllock"],[data-a="plunlock"]',
+    '[data-a="plnav"],[data-a="plapply"],[data-a="pllock"],[data-a="plunlock"],[data-a="pltog"]',
   );
   if (!b) return;
   if (b.dataset.a === "plnav") {
     pOff = +b.dataset.v;
     renderRep();
+    return;
+  }
+  if (b.dataset.a === "pltog") {
+    const s = S.subjects.find((x) => x.id === b.dataset.sid);
+    if (!s) return;
+    s.arch = !s.arch;
+    save();
+    render();
+    toast(s.arch ? s.name + " desativada: saiu do planejamento." : s.name + " ativada de volta.");
     return;
   }
   if (b.dataset.a === "pllock") {

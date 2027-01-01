@@ -52,6 +52,7 @@
       }
     });
     const rows = S.subjects
+      .filter((s) => !s.arch) /* matéria desativada/arquivada some daqui */
       .map((s) => {
         const real = keysMin(keys, s),
           pl = keys.reduce((a, k) => a + plOf(s, k), 0);
@@ -63,17 +64,18 @@
         };
       })
       .filter((r) => r.real > 0 || r.meta > 0)
-      .sort((a, b) => Math.max(b.real, b.meta) - Math.max(a.real, a.meta));
+      .sort((a, b) => b.real - a.real || b.meta - a.meta || String(a.s.name).localeCompare(String(b.s.name))); /* maior tempo estudado primeiro */
     let o = h3("🎯 Planejado × realizado por matéria");
     if (!rows.length)
       return o + note("Nenhum estudo nem meta de plano neste período.");
-    const tot = rows.reduce((a, r) => a + r.real, 0),
+    const archReal = S.subjects.filter((x) => x.arch).reduce((a, x) => a + keysMin(keys, x), 0),
+      tot = rows.reduce((a, r) => a + r.real, 0) + archReal, /* histórico de desativada continua no total */
       fora = rows.reduce((a, r) => a + r.fora, 0),
       wm = rows.filter((r) => r.meta > 0),
       mT = wm.reduce((a, r) => a + r.meta, 0),
       okT = wm.reduce((a, r) => a + Math.min(r.real, r.meta), 0),
       mx = Math.max(...rows.map((r) => Math.max(r.real, r.meta)), 1);
-    o += `<div class="hsum">${rdCd(hh(tot), "estudado")}${cov && mT ? rdCd(hh(mT), "meta do plano") + rdCd(pc(okT, mT) + "%", "do plano cumprido") : ""}${rdCd(hh(fora), "fora do plano (" + pc(fora, tot) + "%)")}</div>`;
+    o += `<div class="hsum">${rdCd(hh(tot), "estudado" + (archReal ? " (inclui " + hh(archReal) + " de desativadas)" : ""))}${cov && mT ? rdCd(hh(mT), "meta do plano") + rdCd(pc(okT, mT) + "%", "do plano cumprido") : ""}${rdCd(hh(fora), "fora do plano (" + pc(fora, tot) + "%)")}</div>`;
     o += rows
       .map((r) => {
         const cmp =

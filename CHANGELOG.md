@@ -1,5 +1,17 @@
 # Changelog
 
+## Matéria: ordenar por tempo estudado e ativar/desativar (2027-01-01)
+
+- No Acompanhar - Resumo, o "Planejado × realizado por matéria"
+  agora ordena do maior para o menor tempo de estudo realizado
+  (empate: meta maior, depois nome).
+- No Plano semanal sugerido entrou o controle de matérias: toque
+  numa matéria para ativar ou desativar. Desativada fica escurecida
+  no controle e some do planejamento e das listas ativas (é o
+  arquivamento que já existia). Nada é apagado: histórico, tarefas
+  e sessões continuam guardados e o tempo dela continua contando
+  nos totais. Tocar de novo reativa e volta tudo ao normal.
+
 ## Resumo: comparação de mesmo período (2027-01-01)
 
 - O Acompanhar - Resumo ganhou, logo depois do ritmo/projeção, a
