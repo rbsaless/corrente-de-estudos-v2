@@ -267,6 +267,10 @@
       }
     });
     const R = runs(dk, D);
+    const subjDay = {};
+    SB.forEach((o) => Object.keys(o.days).forEach((k) => (subjDay[k] = (subjDay[k] || 0) + 1)));
+    const hourDays = {};
+    ses.forEach((x) => { (hourDays[x.h] = hourDays[x.h] || new Set()).add(x.k); });
     const stat = {
       m: dk.reduce((a, k) => a + D[k], 0),
       d: dk.length,
@@ -276,6 +280,14 @@
       wk: Math.max(0, ...Object.values(W).map((o) => o.m)),
       mon: Math.max(0, ...mo.map((o) => o.m)),
       blk: ses.reduce((a, x) => Math.max(a, x.m), 0),
+      cst: runs(dk.filter((k) => D[k] >= 15), D).reduce((a, r) => Math.max(a, r.n), 0),
+      pol: Math.max(0, ...Object.values(subjDay)),
+      iron: Math.max(0, ...Object.values(hourDays).map((set) => runs([...set].sort(), D).reduce((a, r) => Math.max(a, r.n), 0))),
+      sst: SB.reduce((a, o) => Math.max(a, runs(Object.keys(o.days).sort(), o.days).reduce((x, r) => Math.max(x, r.n), 0)), 0),
+      avg: dk.length ? dk.reduce((a, k) => a + D[k], 0) / dk.length : 0,
+      fav: SB.reduce((a, o) => Math.max(a, o.tot), 0),
+      tp: S.subjects.reduce((a, x) => a + (x.topics || []).filter((t) => t.done && t.doneAt >= from && t.doneAt <= to).length, 0),
+      lvl: ((S.dif && S.dif.h) || []).filter((h) => h.from >= from && h.from <= to).reduce((a, h) => Math.max(a, h.lv || 0), 0),
     };
     return {
       Y,
@@ -1284,6 +1296,7 @@
       p: HK.map(([k, n, f]) => ({ n, f, v: me.s[k], mx: mx(k) })),
     };
   }
+  /* Todos os recordes que podem ser quebrados entram na contagem. */
   const RM = [
     ["day", "Maratona (melhor dia)", "min"],
     ["wk", "Melhor semana", "min"],
@@ -1291,6 +1304,16 @@
     ["st", "Maior streak", "d"],
     ["blk", "Maior bloco contínuo", "min"],
     ["m", "Ano com mais horas", "min"],
+    ["d", "Ano com mais dias estudados", "d"],
+    ["b", "Ano com mais blocos", "b"],
+    ["cst", "Constância (15 min/dia)", "d"],
+    ["pol", "Polímata (matérias num dia)", "mt"],
+    ["iron", "Hábito de ferro", "d"],
+    ["sst", "Maior streak por matéria", "d"],
+    ["avg", "Maior média por dia estudado", "md"],
+    ["fav", "Matéria com mais horas no ano", "min"],
+    ["tp", "Tópicos concluídos no ano", "t"],
+    ["lvl", "Recorde de nível", "lv"],
   ];
   function records(Y, to) {
     const ys = yrs().filter((y) => y < Y);
