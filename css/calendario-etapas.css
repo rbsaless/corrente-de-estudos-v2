@@ -57,6 +57,7 @@
 .lpw{border-radius:14px;padding:10px 12px;margin:10px 0;background:color-mix(in srgb,#e5484d 12%,transparent);border:1px solid #e5484d}
 .dsc{width:10px;height:10px;border-radius:50%;background:var(--c);flex:0 0 auto}
 .dsb{width:100%;border:0;color:var(--ink);cursor:pointer;font:inherit;text-align:left}.dsb:hover{filter:brightness(1.1)}
+.dsb .sd{flex:0 1 auto}.dsb .dsw{flex:1 1 120px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font-size:.9rem}.dsb .est{margin-left:auto}
 .dsq{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.dsq .ghost{padding:5px 10px}.dsq input{width:76px}
 .dsf{align-items:flex-start;flex-direction:column}.dsm{width:100%}.dsm summary{cursor:pointer;color:var(--muted);font-size:.85rem}.dsm>*{margin-top:8px}.dsm input[type=text]{width:100%}
 .wk-ss{padding:1px 6px;z-index:1}.wk-ev{z-index:3}

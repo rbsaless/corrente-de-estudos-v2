@@ -1167,87 +1167,156 @@ function sessDelete(s, q) {
   }
   return r;
 }
-/* o = { date:'AAAA-MM-DD', time:'HH:MM', dur:min, log?:{w,f} }. Retorna { err } ou { na, nb }.
-   Se o.log vier, também atualiza (ou cria) a anotação "O que estudei" / concentração do bloco. */
+/* Início/duração/término ligados (edição de estudo):
+   término menor que o início = dia seguinte (sessão que passa da meia-noite);
+   término igual ao início = duração zero, inválida. */
+const seMins = (t) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t || "");
+  if (!m) return null;
+  const v = +m[1] * 60 + +m[2];
+  return v >= 0 && v < 1440 ? v : null;
+};
+const seEndTime = (start, dur) => {
+  const a = seMins(start);
+  if (a == null || !(Math.round(+dur) >= 1)) return "";
+  const v = (a + Math.round(+dur)) % 1440;
+  return p2(Math.floor(v / 60)) + ":" + p2(v % 60);
+};
+const seDurEnd = (start, end) => {
+  const a = seMins(start),
+    b = seMins(end);
+  if (a == null || b == null) return 0;
+  let d = b - a;
+  if (d < 0) d += 1440;
+  return d;
+};
+/* o = { date:'AAAA-MM-DD', time:'HH:MM', dur:min, sid?:id da matéria nova,
+   log?:{w,f,comp,cans,dif,rev} }. Retorna { err } ou { na, nb, subject, revNew }.
+   Se o.log vier, também atualiza (ou cria) a anotação do bloco: texto,
+   concentração e captura (compreensão/cansaço/dificuldade/revisão).
+   Campo de captura presente mas vazio/inválido limpa o campo do registro;
+   campo ausente em o.log não é tocado. rev virando Sim agenda as revisões
+   espaçadas; rev Sim->Não NÃO apaga revisões já agendadas. */
 function sessEdit(s, q, o) {
   const ma = +new Date(q[0]),
     mb = +new Date(q[1]),
     a0 = new Date(ma),
     b0 = new Date(mb),
-    dur = Math.round(+o.dur);
+    dur = Math.round(+o.dur),
+    ns = o.sid ? S.subjects.find((x) => x.id === o.sid) : s;
   if (!o.time || !o.date || !(dur >= 1 && dur <= 1440))
     return { err: "Informe data, início e duração válidos (1 a 1440 min)." };
+  if (!ns) return { err: "Matéria não encontrada." };
   const na = new Date(o.date + "T" + o.time + ":00"),
     nb = new Date(+na + dur * 6e4);
   if (isNaN(na) || nb > new Date())
     return {
-      err: "Esse bloco terminaria no futuro. Ajuste o início ou a duração.",
+      err: "Esse bloco terminaria no futuro. Ajuste o início, a duração ou o término.",
     };
   const oldDur = Math.round((mb - ma) / 6e4),
-    changed = dur !== oldDur || fmt(na) !== fmt(a0),
+    moved = ns !== s,
+    changed = dur !== oldDur || fmt(na) !== fmt(a0) || moved,
     rf = changed ? lzRefundSess(s, q) : null,
     oldP = sessParts(a0, b0),
     newP = sessParts(na, nb),
-    unp = !!q[2];
+    unpOld = !!q[2],
+    /* trocar para matéria fora do plano nesse dia marca não planejada */
+    unp = unpOld || (moved && impAt(ns, fmt(na)) === 0);
+  if (unp) q[2] = 1;
+  const clean = (x) => {
+    x.du = x.du || {};
+    Object.keys(x.days).forEach((d) => {
+      if (!(x.days[d] > 0)) {
+        delete x.days[d];
+        delete x.du[d];
+      }
+    });
+    Object.keys(x.du).forEach((d) => {
+      if (!(d in x.days) || x.du[d] > x.days[d]) x.du[d] = x.days[d] || 0;
+      if (!x.du[d]) delete x.du[d];
+    });
+  };
   s.du = s.du || {};
+  ns.du = ns.du || {};
   oldP.forEach(([d, m]) => {
     s.days[d] = Math.max(0, (s.days[d] || 0) - Math.round(m));
-    if (unp) s.du[d] = Math.max(0, (s.du[d] || 0) - Math.round(m));
+    if (unpOld) s.du[d] = Math.max(0, (s.du[d] || 0) - Math.round(m));
   });
   newP.forEach(([d, m]) => {
-    s.days[d] = (s.days[d] || 0) + Math.round(m);
-    if (unp) s.du[d] = (s.du[d] || 0) + Math.round(m);
+    ns.days[d] = (ns.days[d] || 0) + Math.round(m);
+    if (unp) ns.du[d] = (ns.du[d] || 0) + Math.round(m);
   });
-  oldP.forEach(([d]) => {
-    if (!(s.days[d] > 0) && !newP.some((p) => p[0] === d)) {
-      delete s.days[d];
-      if (s.du) delete s.du[d];
-    }
-  });
-  Object.keys(s.du).forEach((d) => {
-    if (!(d in s.days) || s.du[d] > s.days[d]) s.du[d] = s.days[d] || 0;
-    if (!s.du[d]) delete s.du[d];
-  });
+  clean(s);
+  if (moved) {
+    clean(ns);
+    s.sessions = (s.sessions || []).filter((x) => x !== q);
+    (ns.sessions = ns.sessions || []).push(q);
+  }
   const L = (S.log || []).filter(
       (x) => x.sid === s.id && x.d === fmt(a0) && x.h === a0.getHours(),
     ),
-    g = L.length
+    g0 = L.length
       ? L.reduce((p, x) =>
           Math.abs(x.m - oldDur) < Math.abs(p.m - oldDur) ? x : p,
         )
       : null;
-  if (g && (L.length === 1 || o.log)) {
+  let g = g0;
+  const oldRev = g0 ? g0.rev : undefined;
+  if (g && (L.length === 1 || o.log || moved)) {
+    g.sid = ns.id;
     g.d = fmt(na);
     g.h = na.getHours();
     g.m = dur;
-    if (g.xb > 0) g.xb = xbCalc(dur);
+    if (unp) {
+      g.u = 1;
+      delete g.xb;
+    } else if (g.xb > 0) g.xb = xbCalc(dur);
   }
+  let revNew = false;
   if (o.log) {
     const w = (o.log.w || "").trim().slice(0, 120),
-      f = +o.log.f || 0;
+      fv = Math.round(+o.log.f),
+      f = fv >= 1 && fv <= 5 ? fv : 0,
+      ex = typeof sessExtra === "function" ? sessExtra(o.log) : {};
     if (g) {
       g.w = w;
       g.f = f;
-    } else if (w || f) {
-      const lg = addLog(s, fmt(na), dur, String(na.getHours()), w, f);
-      if (lg) {
-        if (unp) lg.u = 1;
-        else lg.xb = xbCalc(dur);
+      ["comp", "cans", "dif", "rev"].forEach((campo) => {
+        if (!(campo in o.log)) return;
+        if (ex[campo] !== undefined) g[campo] = ex[campo];
+        else delete g[campo];
+      });
+    } else if (w || f || Object.keys(ex).length) {
+      g = addLog(ns, fmt(na), dur, String(na.getHours()), w, f, ex);
+      if (g) {
+        if (unp) g.u = 1;
+        else g.xb = xbCalc(dur);
       }
     }
+    revNew = ex.rev === 1 && oldRev !== 1;
+    if (revNew && typeof schedRev === "function")
+      schedRev(
+        ns,
+        {
+          id: g ? g.id : "l" + Date.now().toString(36),
+          name: w.slice(0, 80) || "Revisar " + ns.name,
+          rv: true,
+        },
+        fmt(na),
+      );
   }
   if (q.length > 4 && (+na !== ma || +nb !== mb)) q.length = 4; /* editou horário/duração: as pausas gravadas deixam de valer */
   q[0] = iso(na);
   q[1] = iso(nb);
-  if (rf && !unp && impAt(s, fmt(na)) !== 0) {
+  if (rf && !unp && impAt(ns, fmt(na)) !== 0) {
     const nid = q[3]
-        ? lzGain(s, dur, "timer")
-        : lzGainD(s, dur, "manual", fmt(na), true),
+        ? lzGain(ns, dur, "timer")
+        : lzGainD(ns, dur, "manual", fmt(na), true),
       ne = nid && lzCfg().led.find((x) => x.id === nid);
     if (ne && q[3]) q[3] = ne.t;
     if (nid && rf.bonus) lzBonus(nid);
   }
-  return { na, nb };
+  return { na, nb, subject: ns, revNew };
 }
 function renderDD() {
   const el = $("#dd");
@@ -1308,7 +1377,7 @@ function renderDD() {
           span = fmt(r.b) !== k ? ` · termina em ${br(fmt(r.b))}` : "",
           at = `data-sid="${s.id}" data-ma="${+r.a}" data-mb="${+r.b}"`;
         return `<div class="hrow ddr" style="--c:${s.color}"><div class="hh2"><b>${esc(s.name)}${s.arch ? " (arquivada)" : ""}</b><span class="est">${r.q[3] ? "⏱ Cronômetro" : "🕒 Registro com horário"}${span}</span></div>
-   <div class="ddf"><label>Início<input type="time" data-dd="st" ${at} value="${hm(r.a)}"></label><label>Duração (min)<input type="number" min="1" max="1440" data-dd="du" ${at} value="${m}"></label><label>Tipo<select data-dd="pl" ${at}${off ? " disabled" : ""}><option value="1"${unp ? "" : " selected"}>Planejada</option><option value="0"${unp ? " selected" : ""}>Não planejada</option></select></label><button class="ghost danger" data-dd="delsess" ${at} aria-label="Excluir bloco">🗑 Excluir</button></div>
+   <div class="ddf"><label>Início<input type="time" data-dd="st" ${at} value="${hm(r.a)}"></label><label>Duração (min)<input type="number" min="1" max="1440" data-dd="du" ${at} value="${m}"></label><label>Término<input type="time" data-dd="en" ${at} value="${hm(r.b)}"></label><label>Tipo<select data-dd="pl" ${at}${off ? " disabled" : ""}><option value="1"${unp ? "" : " selected"}>Planejada</option><option value="0"${unp ? " selected" : ""}>Não planejada</option></select></label><button class="ghost danger" data-dd="delsess" ${at} aria-label="Excluir bloco">🗑 Excluir</button></div>
    ${pausaTxt(r.q) ? `<div class="sub" style="margin:2px 0 0;font-size:.85rem">🕖 Começou às <b>${hm(sesRa(r.q))}</b> · ☕ ${pausaTxt(r.q)}: ${pausaHrs(r.q)}. O campo Início acima é o horário contado, já descontadas as pausas.</div>` : ""}${off ? '<div class="sub" style="margin:2px 0 0;font-size:.8rem">Matéria fora do plano neste dia: conta sempre como não planejada.</div>' : ""}${lgH(lgs(s, r.a.getHours()))}</div>`;
       }
       const unp = off || (r.res > 0 && r.ru >= r.res - 0.5),
@@ -1335,7 +1404,7 @@ function renderDD() {
     pn = plTot(k);
   el.innerHTML = `<div class='ch'><h2 style='text-transform:none'>✅ Feitas do dia <span style='font-weight:500;font-size:1rem;color:var(--muted)'>· ${esc(title)}${k === t ? " (hoje)" : ""}</span></h2><div class='vt'><span style='display:flex;gap:6px;align-items:center;flex-wrap:wrap'><button class='btn' data-dd='nav' data-v='-1' aria-label='Dia anterior'>‹</button><input type='date' data-dd='date' value='${k}' max='${t}' aria-label='Escolher dia' style='background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--ink)'><button class='btn' data-dd='nav' data-v='0'>Hoje</button><button class='btn' data-dd='nav' data-v='1' aria-label='Próximo dia'${k >= t ? " disabled" : ""}>›</button></span></div></div>
  <div class='hsum'><div><b>${hh(Math.round(tot))}</b><span>total do dia</span></div><div><b>${hh(Math.round(pn))}</b><span>planejado</span></div><div><b>${hh(Math.round(tot - pn))}</b><span>fora do plano</span></div><div><b>${T.length}</b><span>tarefa${pl(T.length)} concluída${pl(T.length)}</span></div></div>
- <p class='sub' style='margin:8px 0 0;font-size:.8rem'>Edite início, duração e tipo direto aqui. Tempo, streak e XP se recalculam. Lazer e Elos já creditados não são refeitos, exceto ao marcar uma sessão como não planejada.</p>
+ <p class='sub' style='margin:8px 0 0;font-size:.8rem'>Edite início, duração, término e tipo direto aqui (término menor que o início conta como dia seguinte). Tempo, streak e XP se recalculam. Lazer e Elos já creditados não são refeitos, exceto ao marcar uma sessão como não planejada.</p>
  <div class='hs' style='margin-top:10px'>${R || ""}${TR || ""}${!R && !TR ? '<p class="sub">Nada registrado neste dia.</p>' : ""}</div>`;
 }
 document.addEventListener("click", (e) => {
@@ -1440,7 +1509,7 @@ document.addEventListener("change", (e) => {
   if (!s) return;
   const k = ddK,
     row = el.closest(".ddr");
-  if (a === "st" || a === "du" || a === "pl") {
+  if (a === "st" || a === "du" || a === "en" || a === "pl") {
     const ma = +el.dataset.ma,
       mb = +el.dataset.mb,
       q = (s.sessions || []).find(
@@ -1492,9 +1561,12 @@ document.addEventListener("change", (e) => {
       return;
     }
     const hhmm = row.querySelector('[data-dd="st"]').value,
-      dur = Math.round(+row.querySelector('[data-dd="du"]').value);
+      dur =
+        a === "en"
+          ? seDurEnd(hhmm, row.querySelector('[data-dd="en"]').value)
+          : Math.round(+row.querySelector('[data-dd="du"]').value);
     if (!hhmm || !(dur >= 1 && dur <= 1440)) {
-      toast("Informe início e duração válidos (1 a 1440 min).");
+      toast("Informe início, duração e término válidos (1 a 1440 min; término igual ao início é duração zero).");
       render();
       return;
     }

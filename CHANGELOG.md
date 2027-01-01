@@ -1,5 +1,32 @@
 # Changelog
 
+## Editar estudo: matéria, captura e término ligado (2027-01-01)
+
+- A janela "Editar estudo" (pelo calendário) agora permite trocar a
+  matéria estudada: os minutos saem da matéria antiga e entram na
+  nova, junto com a anotação do que foi estudado. Se a matéria nova
+  estava fora do plano naquele dia, o bloco vira não planejado.
+- Na mesma janela dá para ajustar concentração, compreensão,
+  cansaço, dificuldade e "preciso revisar isso?", com os mesmos
+  botões do fim de sessão. Assim, estudo antigo também pode ser
+  preenchido; tocar de novo desmarca e limpa a resposta. Marcar
+  "Sim, revisar" numa edição agenda as revisões espaçadas (1, 3, 7,
+  14 e 30 dias); mudar de "Sim" para "Não precisa" não apaga as
+  revisões já agendadas.
+- Início, duração e término ficaram ligados: mudar o término
+  recalcula a duração, mudar a duração recalcula o término e mudar
+  o início mantém a duração e move o término. Término menor que o
+  início conta como dia seguinte (sessão que passa da meia-noite);
+  término igual ao início é duração zero e não salva. Em "Feitas do
+  dia" também entrou o campo Término, com a mesma conta.
+- Na "Linha do tempo" do estudo do dia, cada bloco agora mostra
+  também a descrição do que foi estudado (o assunto/tarefa do
+  registro), ao lado da matéria, cortada com reticências se for
+  longa e completa ao passar o mouse. Bloco sem descrição fica
+  como antes.
+- Testes em `tests/sessao-edicao.test.js`. Sem APK novo: fechar e
+  abrir o aplicativo já pega a versão web nova.
+
 ## Fim de sessão: compreensão, cansaço, dificuldade e revisão (2027-01-01)
 
 - A janela "Como foi a sessão?", que já perguntava a concentração

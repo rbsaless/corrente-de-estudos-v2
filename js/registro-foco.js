@@ -112,6 +112,14 @@ const seFind = (b) => {
     ),
   ];
 };
+let sePend = null;
+const seBtns = (campo, opcoes, rotulo, largo) =>
+  `<div class="sq"><div class="sub">${rotulo}</div><div class="fr${largo ? " frw" : ""}" role="group" aria-label="${rotulo}">${opcoes
+    .map(
+      ([n, t]) =>
+        `<button type="button" data-seq="${campo}:${n}" aria-pressed="${sePend[campo] === n}"${sePend[campo] === n ? ' class="on"' : ""}>${t}</button>`,
+    )
+    .join("")}</div></div>`;
 function seForm(b) {
   const [s, q] = seFind(b);
   if (!q) {
@@ -129,23 +137,72 @@ function seForm(b) {
       : null,
     at = Object.keys(b.dataset)
       .map((k) => `data-${k}='${esc(b.dataset[k])}'`)
-      .join(" ");
+      .join(" "),
+    val = (v, max) => {
+      v = Math.round(+v);
+      return v >= 1 && v <= max ? v : 0;
+    };
+  sePend = {
+    f: g ? val(g.f, 5) : 0,
+    comp: g ? val(g.comp, 5) : 0,
+    cans: g ? val(g.cans, 3) : 0,
+    dif: g ? val(g.dif, 3) : 0,
+    rev: g && (g.rev === 1 || g.rev === 0) ? g.rev : null,
+  };
+  const materias = S.subjects.filter((x) => !x.arch || x.id === s.id);
   $("#sBody").innerHTML =
     `<div class='row'><h2 style='margin:0;font-size:1.3rem'>✏️ Editar estudo</h2></div>
  <p class='sub' style='margin:0'>${esc(s.name)} · ${hh(dur)}</p>
- <div style='display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px'>
+ <label>Matéria<select id='se-s'>${materias.map((x) => `<option value='${esc(x.id)}'${x.id === s.id ? " selected" : ""}>${esc(x.name)}${x.arch ? " (arquivada)" : ""}</option>`).join("")}</select></label>
+ <div style='display:grid;grid-template-columns:1fr 1fr;gap:10px'>
   <label>Dia<input type='date' id='se-d' value='${fmt(a)}' max='${fmt(new Date())}'></label>
   <label>Início<input type='time' id='se-t' value='${hm(a)}'></label>
   <label>Duração (min)<input type='number' id='se-m' min='1' max='1440' value='${dur}'></label>
+  <label>Término<input type='time' id='se-e' value='${hm(e)}'></label>
  </div>
+ <p class='sub' style='margin:0;font-size:.82rem'>Início, duração e término são ligados: mudar um ajusta os outros. Término menor que o início conta como dia seguinte.</p>
  <label>O que estudei<input type='text' id='se-w' maxlength='120' placeholder='Ex.: Funções do 2º grau, exercícios 1 a 10' value='${g ? esc(g.w || "") : ""}'></label>
- <label>Concentração<select id='se-f'>${FOCUS_OPT.replace(`value="${g && g.f ? g.f : ""}"`, `value="${g && g.f ? g.f : ""}" selected`)}</select></label>
- <p class='sub' style='margin:0;font-size:.82rem'>Tempo, streak e XP são recalculados.${q[2] ? "" : " Se mudar a duração ou o dia, o lazer e os Elos desse bloco são estornados e creditados de novo."}</p>
+ ${seBtns("f", [1, 2, 3, 4, 5].map((n) => [n, n]), "Concentração (1 = muito dispersa · 5 = foco total)")}
+ ${seBtns("comp", [1, 2, 3, 4, 5].map((n) => [n, n]), "Compreensão (1 = entendi pouco · 5 = entendi tudo)")}
+ <div class="sq2">
+  ${seBtns("cans", [[1, "Inteiro"], [2, "Normal"], [3, "Esgotado"]], "Cansaço ao terminar", true)}
+  ${seBtns("dif", [[1, "Fácil"], [2, "No ponto"], [3, "Pesado"]], "Dificuldade do conteúdo", true)}
+ </div>
+ ${seBtns("rev", [[1, "Sim, revisar"], [0, "Não precisa"]], "Preciso revisar isso?", true)}
+ <p class='sub' style='margin:0;font-size:.82rem'>Tudo opcional: tocar de novo desmarca. Tempo, streak e XP são recalculados.${q[2] ? "" : " Se mudar a matéria, a duração ou o dia, o lazer e os Elos desse bloco são estornados e creditados de novo."}${sePend.rev === 1 ? " Mudar a revisão para “Não precisa” não apaga as revisões já agendadas." : ""}</p>
  <div class='row'><button class='btn' data-se='cancel' ${at}>Cancelar</button><button class='btn main' data-se='save' ${at}>Salvar</button></div>`;
-  const n = $("#se-t");
-  if (n) setTimeout(() => n.focus(), 30);
+  const t0 = $("#se-t"),
+    m0 = $("#se-m"),
+    e0 = $("#se-e");
+  if (t0 && m0 && e0) {
+    t0.addEventListener("input", () => {
+      const v = seEndTime(t0.value, m0.value);
+      if (v) e0.value = v;
+    });
+    m0.addEventListener("input", () => {
+      const v = seEndTime(t0.value, m0.value);
+      if (v) e0.value = v;
+    });
+    e0.addEventListener("input", () => {
+      const d = seDurEnd(t0.value, e0.value);
+      if (d >= 1 && d <= 1440) m0.value = d;
+    });
+    setTimeout(() => t0.focus(), 30);
+  }
 }
 $("#sdlg").addEventListener("click", (e) => {
+  const qb = e.target.closest("[data-seq]");
+  if (qb && sePend) {
+    const [campo, valor] = qb.dataset.seq.split(":"),
+      v = +valor;
+    sePend[campo] = sePend[campo] === v ? (campo === "rev" ? null : 0) : v;
+    document.querySelectorAll(`#sBody [data-seq^="${campo}:"]`).forEach((x) => {
+      const on = +x.dataset.seq.split(":")[1] === sePend[campo];
+      x.classList.toggle("on", on);
+      x.setAttribute("aria-pressed", on);
+    });
+    return;
+  }
   const b = e.target.closest("[data-se]");
   if (!b) return;
   const a = b.dataset.se;
@@ -189,11 +246,27 @@ $("#sdlg").addEventListener("click", (e) => {
     return;
   }
   if (a === "save") {
+    if (!$("#se-e").value) {
+      toast("Informe o término (ou ajuste a duração para ele ser calculado).");
+      return;
+    }
+    let dur = Math.round(+$("#se-m").value);
+    const durEnd = seDurEnd($("#se-t").value, $("#se-e").value);
+    if (durEnd >= 1 && durEnd !== dur && !(dur === 1440 && durEnd === 0))
+      dur = durEnd;
     const res = sessEdit(s, q, {
       date: $("#se-d").value,
       time: $("#se-t").value,
-      dur: $("#se-m").value,
-      log: { w: $("#se-w").value, f: $("#se-f").value },
+      dur,
+      sid: $("#se-s").value,
+      log: {
+        w: $("#se-w").value,
+        f: sePend ? sePend.f : 0,
+        comp: sePend ? sePend.comp : 0,
+        cans: sePend ? sePend.cans : 0,
+        dif: sePend ? sePend.dif : 0,
+        rev: sePend ? sePend.rev : null,
+      },
     });
     if (res.err) {
       toast(res.err);
@@ -202,7 +275,10 @@ $("#sdlg").addEventListener("click", (e) => {
     save();
     render();
     $("#sdlg").close();
-    toast("Bloco atualizado.");
+    toast(
+      "Bloco atualizado." +
+        (res.revNew ? " Revisões agendadas (1, 3, 7, 14 e 30 dias)." : ""),
+    );
   }
 });
 $("#sdlg").addEventListener("keydown", (e) => {

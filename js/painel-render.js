@@ -47,6 +47,23 @@ function dayTop() {
  <div class='tl'>${rows}</div>${rvDay(calSel)}${form}</div>`;
 }
 let dsOpen = false;
+/* Descrição ("O que estudei", S.log[].w) do bloco da linha do tempo:
+   mesmo casamento usado no detalhe/edição (matéria + dia + hora de início,
+   registro de duração mais próxima). Sem descrição, retorna "". */
+const tlWhat = (z) => {
+  const dur = Math.round((z.ob - z.oa) / 6e4),
+    L = (S.log || []).filter(
+      (x) =>
+        x.sid === z.s.id &&
+        x.d === fmt(z.oa) &&
+        x.h === z.oa.getHours() &&
+        (x.w || "").trim(),
+    );
+  if (!L.length) return "";
+  return L.reduce((p, x) =>
+    Math.abs(x.m - dur) < Math.abs(p.m - dur) ? x : p,
+  ).w.trim();
+};
 function dayStudy() {
   const t = fmt(now());
   if (calSel > t || !S.subjects.length) return "";
@@ -67,8 +84,10 @@ function dayStudy() {
     .map((z, i) => ({ z, i }))
     .sort((p, q) => p.z.a - q.z.a)
     .map(
-      ({ z, i }) =>
-        `<button type='button' class='srow dsb' style='--c:${z.s.color}' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}'><span class='dsc'></span><b>${mhm(z.a)}–${mhm(Math.min(z.b, 1440))}</b><span class='sd'>${esc(z.s.name)}</span><span class='est'>${hh(Math.round(z.b - z.a))}</span></button>`,
+      ({ z, i }) => {
+        const w = tlWhat(z);
+        return `<button type='button' class='srow dsb' style='--c:${z.s.color}' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}'${w ? ` title='${esc(w)}'` : ""}><span class='dsc'></span><b>${mhm(z.a)}–${mhm(Math.min(z.b, 1440))}</b><span class='sd'>${esc(z.s.name)}</span>${w ? `<span class='dsw'>· ${esc(w)}</span>` : ""}<span class='est'>${hh(Math.round(z.b - z.a))}</span></button>`;
+      },
     )
     .join("");
   const cards = L.map((s) => {
