@@ -150,7 +150,7 @@ function plHtml() {
  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><select id="pl-ts" style="flex:1 1 120px">${A.map((s) => `<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><input id="pl-tn" placeholder="Nova tarefa" maxlength="80" style="flex:2 1 150px"><input id="pl-td" type="date" value="${plRef}" style="flex:1 1 130px"><input id="pl-te" type="number" min="0" step="5" placeholder="min" style="width:64px"><button class="btn main" data-a="plxtask">+ Tarefa</button></div></div>`;
   return `<div id="tm-plano-slot" style="margin-bottom:12px"></div><div class="mgs"><h2 style="text-transform:none">🗺️ Plano</h2><p class="sub" style="margin:0">Planeje dia, semana, mês e ano aqui. Metas e tarefas ficam todas nesta página; o Plano semanal está no final.</p></div>
  <div class="pn-lay"><div class="pn-cal">${cal}${sum}</div><div class="pn-tk">${goals}${tasks}</div></div>
- <div id="pl-semanal" style="margin-top:16px">${typeof mpPlanBox === "function" ? mpPlanBox() : ""}${planHtml()}${plPick()}</div>`;
+ <div id="pl-semanal" style="margin-top:16px">${typeof mpPlanBox === "function" ? mpPlanBox() : ""}${planHtml()}${typeof planOn === "function" && !planOn() ? "" : plPick()}</div>`;
 }
 /* ----- escolha das matérias da semana ----- */
 function plCurSel() {

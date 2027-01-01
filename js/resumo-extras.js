@@ -40,7 +40,7 @@
     const keys = d.keys,
       t = fmt(new Date()),
       past = keys.filter((k) => k <= t),
-      snaps = S.planSnap || {},
+      snaps = S.planCfg && S.planCfg.on === false ? {} : S.planSnap || {},
       meta = {};
     let cov = 0;
     past.forEach((k) => {
@@ -104,7 +104,7 @@
     const exp = past.length;
     if (!cov)
       o += note(
-        "Ainda não há plano gravado neste período, então só aparece o que foi estudado. O plano de cada dia é gravado quando você abre Planejar → Plano semanal; a partir daí a comparação com a meta aparece aqui.",
+        S.planCfg && S.planCfg.on === false ? "O plano semanal está desativado, então não há meta do plano aqui — só o que foi estudado. Reative o plano semanal para a comparação com a meta voltar." : "Ainda não há plano gravado neste período, então só aparece o que foi estudado. O plano de cada dia é gravado quando você abre Planejar → Plano semanal; a partir daí a comparação com a meta aparece aqui.",
       );
     else if (cov < exp)
       o += note(
