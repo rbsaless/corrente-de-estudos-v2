@@ -1,5 +1,12 @@
 # Changelog
 
+## Fora do plano volta a não contar (2027-01-01)
+
+- A pedido do Rômulo, a ideia foi readicionada: estudo fora do
+  plano entra só no total, sem streak, XP, lazer, Elos ou
+  desafios. Caixinha "Não planejada", Tipo Planejada/Não
+  planejada e botões no plano/fora do plano de volta.
+
 ## Tudo conta: fim do fora do plano (2027-01-01)
 
 - Removida a ideia de estudo fora do plano não contar: todo

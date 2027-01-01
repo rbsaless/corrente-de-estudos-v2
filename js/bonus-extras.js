@@ -17,7 +17,7 @@
     const dm = {}, sm = {}, ss = [];
     (S.subjects || []).forEach((s) => {
       Object.keys(s.days || {}).forEach((k) => {
-        const m = s.days[k] || 0;
+        const m = Math.max(0, (s.days[k] || 0) - ((s.du && s.du[k]) || 0));
         dm[k] = (dm[k] || 0) + m;
         (sm[k] = sm[k] || {})[s.id] = { n: s.name, m };
       });

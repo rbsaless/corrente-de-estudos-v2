@@ -1398,14 +1398,14 @@ function renderDD() {
           span = fmt(r.b) !== k ? ` · termina em ${br(fmt(r.b))}` : "",
           at = `data-sid="${s.id}" data-ma="${+r.a}" data-mb="${+r.b}"`;
         return `<div class="hrow ddr" style="--c:${s.color}"><div class="hh2"><b>${esc(s.name)}${s.arch ? " (arquivada)" : ""}</b><span class="est">${r.q[3] ? "⏱ Cronômetro" : "🕒 Registro com horário"}${span}</span></div>
-   <div class="ddf"><label>Início<input type="time" data-dd="st" ${at} value="${hm(r.a)}"></label><label>Duração (min)<input type="number" min="1" max="1440" data-dd="du" ${at} value="${m}"></label><label>Término<input type="time" data-dd="en" ${at} value="${hm(r.b)}"></label><button class="ghost danger" data-dd="delsess" ${at} aria-label="Excluir bloco">🗑 Excluir</button></div>
-   ${pausaTxt(r.q) ? `<div class="sub" style="margin:2px 0 0;font-size:.85rem">🕖 Começou às <b>${hm(sesRa(r.q))}</b> · ☕ ${pausaTxt(r.q)}: ${pausaHrs(r.q)}. O campo Início acima é o horário contado, já descontadas as pausas.</div>` : ""}${lgH(lgs(s, r.a.getHours()))}</div>`;
+   <div class="ddf"><label>Início<input type="time" data-dd="st" ${at} value="${hm(r.a)}"></label><label>Duração (min)<input type="number" min="1" max="1440" data-dd="du" ${at} value="${m}"></label><label>Término<input type="time" data-dd="en" ${at} value="${hm(r.b)}"></label><label>Tipo<select data-dd="pl" ${at}><option value="1"${unp ? "" : " selected"}>Planejada</option><option value="0"${unp ? " selected" : ""}>Não planejada</option></select></label><button class="ghost danger" data-dd="delsess" ${at} aria-label="Excluir bloco">🗑 Excluir</button></div>
+   ${pausaTxt(r.q) ? `<div class="sub" style="margin:2px 0 0;font-size:.85rem">🕖 Começou às <b>${hm(sesRa(r.q))}</b> · ☕ ${pausaTxt(r.q)}: ${pausaHrs(r.q)}. O campo Início acima é o horário contado, já descontadas as pausas.</div>` : ""}${off ? '<div class="sub" style="margin:2px 0 0;font-size:.8rem">Matéria fora do plano neste dia: só conta como planejada se você marcar Planejada.</div>' : ""}${lgH(lgs(s, r.a.getHours()))}</div>`;
       }
       const unp = off || (r.res > 0 && r.ru >= r.res - 0.5),
         mix = !off && r.ru > 0.5 && r.ru < r.res - 0.5,
         at = `data-sid="${s.id}"`;
       return `<div class="hrow ddr" style="--c:${s.color}"><div class="hh2"><b>${esc(s.name)}${s.arch ? " (arquivada)" : ""}</b><span class="est">✍️ Registro manual (sem horário)</span></div>
-  <div class="ddf"><label>Tempo (min)<input type="number" min="0" max="1440" data-dd="rm" ${at} value="${Math.round(r.res)}"></label><button class="ghost danger" data-dd="delman" ${at} aria-label="Excluir registro">🗑 Excluir</button></div>
+  <div class="ddf"><label>Tempo (min)<input type="number" min="0" max="1440" data-dd="rm" ${at} value="${Math.round(r.res)}"></label><label>Tipo<select data-dd="rp" ${at}${off ? " disabled" : ""}><option value="1"${unp || mix ? "" : " selected"}>Planejada</option><option value="0"${unp && !mix ? " selected" : ""}>Não planejada</option>${mix ? `<option value="" selected disabled>Misto (${Math.round(r.ru)} min fora do plano)</option>` : ""}</select></label><button class="ghost danger" data-dd="delman" ${at} aria-label="Excluir registro">🗑 Excluir</button></div>
   ${lgH(lgs(s, null))}</div>`;
     })
     .join("");
@@ -1424,8 +1424,8 @@ function renderDD() {
   const tot = allTot(k),
     pn = plTot(k);
   el.innerHTML = `<div class='ch'><h2 style='text-transform:none'>✅ Feitas do dia <span style='font-weight:500;font-size:1rem;color:var(--muted)'>· ${esc(title)}${k === t ? " (hoje)" : ""}</span></h2><div class='vt'><span style='display:flex;gap:6px;align-items:center;flex-wrap:wrap'><button class='btn' data-dd='nav' data-v='-1' aria-label='Dia anterior'>‹</button><input type='date' data-dd='date' value='${k}' max='${t}' aria-label='Escolher dia' style='background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--ink)'><button class='btn' data-dd='nav' data-v='0'>Hoje</button><button class='btn' data-dd='nav' data-v='1' aria-label='Próximo dia'${k >= t ? " disabled" : ""}>›</button></span></div></div>
- <div class='hsum'><div><b>${hh(Math.round(tot))}</b><span>total do dia</span></div><div><b>${T.length}</b><span>tarefa${pl(T.length)} concluída${pl(T.length)}</span></div></div>
- <p class='sub' style='margin:8px 0 0;font-size:.8rem'>Edite início, duração e término direto aqui (término menor que o início conta como dia seguinte). Tempo, streak e XP se recalculam.</p>
+ <div class='hsum'><div><b>${hh(Math.round(tot))}</b><span>total do dia</span></div><div><b>${hh(Math.round(pn))}</b><span>planejado</span></div><div><b>${hh(Math.round(tot - pn))}</b><span>fora do plano</span></div><div><b>${T.length}</b><span>tarefa${pl(T.length)} concluída${pl(T.length)}</span></div></div>
+ <p class='sub' style='margin:8px 0 0;font-size:.8rem'>Edite início, duração, término e tipo direto aqui (término menor que o início conta como dia seguinte). Tempo, streak e XP se recalculam.</p>
  <div class='hs' style='margin-top:10px'>${R || ""}${TR || ""}${!R && !TR ? '<p class="sub">Nada registrado neste dia.</p>' : ""}</div>`;
 }
 document.addEventListener("click", (e) => {

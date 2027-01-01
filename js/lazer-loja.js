@@ -968,7 +968,7 @@ function idState() {
   const d = idCfg(),
     b = lzBal();
   if (S.timer && !S.timer.unp) return "📚 Estudando";
-  if (S.timer) return "📚 Estudando";
+  if (S.timer) return "🚫 Fora do plano: contando como ocioso";
   if (lzCfg().use) return "😴 Usando lazer";
   if (d.rt) return `${esc(d.rt.n)} até ${idHM(d.rt.e)}`;
   if (d.aw) return "🚶 Ocupado/Fora desde " + idHM(d.aw.s);

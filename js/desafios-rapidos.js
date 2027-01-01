@@ -359,6 +359,7 @@
     if (ev.u || !(ev.m > 0) || !(ev.f > 0)) return;
     const s = S.subjects.find((x) => x.id === ev.sid);
     if (!s) return;
+    if (typeof impAt === "function" && impAt(s, ev.d) === 0) return;
     const q = Q(),
       start = ev.t0 - ev.m * 6e4,
       done = [];

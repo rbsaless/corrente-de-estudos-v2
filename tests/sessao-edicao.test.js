@@ -224,12 +224,13 @@ test("linha do tempo sem descrição fica como antes", () => {
   assert.strictEqual(tlWhat({ s: { id: "s1" }, oa: new Date(2026, 11, 1, 10), ob: new Date(2026, 11, 1, 11) }), "");
 });
 
-test("tudo conta: sem ideia de fora do plano", () => {
-  const { s1, s3, q } = fresh();
+test("linha do tempo: mudar no plano / fora do plano dos dois lados", () => {
+  const { s1, q } = fresh();
   assert.strictEqual(plOf(s1, "2026-12-01"), 60);
-  s3.days["2026-12-01"] = 45; s3.du["2026-12-01"] = 45;
-  assert.strictEqual(plOf(s3, "2026-12-01"), 45);
-  const r = sessEdit(s1, q, { ...base, unp: false });
+  let r = sessEdit(s1, q, { ...base, unp: true });
+  assert.ok(!r.err);
+  assert.strictEqual(plOf(s1, "2026-12-01"), 0);
+  r = sessEdit(s1, q, { ...base, unp: false });
   assert.ok(!r.err);
   assert.strictEqual(plOf(s1, "2026-12-01"), 60);
 });

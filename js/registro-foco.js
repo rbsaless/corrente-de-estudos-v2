@@ -12,7 +12,10 @@ const impAt = (x, d) => {
   }
   return v;
 };
-const plOf = (x, d) => x.days[d] || 0; /* tudo conta: sem ideia de fora do plano */
+const plOf = (x, d) =>
+  impAt(x, d) === 0
+    ? Math.min(x.days[d] || 0, (x.dp && x.dp[d]) || 0)
+    : (x.days[d] || 0) - ((x.du && x.du[d]) || 0);
 const plTot = (d) => S.subjects.reduce((a, x) => a + plOf(x, d), 0);
 const allTot = (d) => S.subjects.reduce((a, x) => a + (x.days[d] || 0), 0);
 function renderSplit() {
@@ -161,6 +164,7 @@ function seForm(b) {
  </div>
  <p class='sub' style='margin:0;font-size:.82rem'>Início, duração e término são ligados: mudar um ajusta os outros. Término menor que o início conta como dia seguinte.</p>
  <label>O que estudei<input type='text' id='se-w' maxlength='120' placeholder='Ex.: Funções do 2º grau, exercícios 1 a 10' value='${g ? esc(g.w || "") : ""}'></label>
+ ${seBtns("plano", [[1, "No plano"], [2, "Fora do plano"]], "Este estudo estava no plano ou fora do plano?", true)}
  ${seBtns("f", [1, 2, 3, 4, 5].map((n) => [n, n]), "Concentração (1 = muito dispersa · 5 = foco total)")}
  ${seBtns("comp", [1, 2, 3, 4, 5].map((n) => [n, n]), "Compreensão (1 = entendi pouco · 5 = entendi tudo)")}
  <div class="sq2">
@@ -258,7 +262,7 @@ $("#sdlg").addEventListener("click", (e) => {
       time: $("#se-t").value,
       dur,
       sid: $("#se-s").value,
-      unp: false,
+      unp: sePend && sePend.plano ? sePend.plano === 2 : undefined,
       log: {
         w: $("#se-w").value,
         f: sePend ? sePend.f : 0,

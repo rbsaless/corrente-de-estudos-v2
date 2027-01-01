@@ -55,6 +55,7 @@ function cfProg(k) {
       (S.log || []).reduce((a, x) => {
         if (!inW(x.d) || !(x.f >= 4) || x.u) return a;
         const sb = S.subjects.find((y) => y.id === x.sid);
+        if (sb && typeof impAt === "function" && impAt(sb, x.d) === 0) return a;
         return a + (x.m || 0);
       }, 0),
     );
