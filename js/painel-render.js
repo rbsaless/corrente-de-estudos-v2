@@ -79,14 +79,14 @@ function dayStudy() {
   wkInfo.un[k] = W.un[k];
   const L = S.subjects.filter((s) => k in s.days),
     A = S.subjects.filter((s) => !s.arch);
-  const sum = `<div class='hsum'><div><b>${tot ? hh(tot) : "0 min"}</b><span>estudado</span></div><div><b>${hh(pn)}</b><span>planejado</span></div><div><b>${hh(Math.max(0, tot - pn))}</b><span>fora do plano</span></div><div><b>${pn >= mn ? "✓ batido" : "faltam " + hh(mn - pn)}</b><span>mínimo do dia (${hh(mn)})</span></div></div>`;
+  const sum = `<div class='hsum'><div><b>${tot ? hh(tot) : "0 min"}</b><span>estudado</span></div><div><b>${pn >= mn ? "✓ batido" : "faltam " + hh(mn - pn)}</b><span>mínimo do dia (${hh(mn)})</span></div></div>`;
   const tl = ss
     .map((z, i) => ({ z, i }))
     .sort((p, q) => p.z.a - q.z.a)
     .map(
       ({ z, i }) => {
         const w = tlWhat(z);
-        return `<button type='button' class='srow dsb' style='--c:${z.s.color}' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}'${w ? ` title='${esc(w)}'` : ""}><span class='dsc'></span><b>${mhm(z.a)}–${mhm(Math.min(z.b, 1440))}</b><span class='sd'>${esc(z.s.name)}</span>${w ? `<span class='dsw'>· ${esc(w)}</span>` : ""}${z.q && z.q[2] ? `<span class='dsw'>· fora do plano</span>` : ""}<span class='est'>${hh(Math.round(z.b - z.a))}</span></button>`;
+        return `<button type='button' class='srow dsb' style='--c:${z.s.color}' data-a='wss' data-sid='${z.s.id}' data-k='${k}' data-i='${i}'${w ? ` title='${esc(w)}'` : ""}><span class='dsc'></span><b>${mhm(z.a)}–${mhm(Math.min(z.b, 1440))}</b><span class='sd'>${esc(z.s.name)}</span>${w ? `<span class='dsw'>· ${esc(w)}</span>` : ""}<span class='est'>${hh(Math.round(z.b - z.a))}</span></button>`;
       },
     )
     .join("");
@@ -164,7 +164,7 @@ document.addEventListener("click", (e) => {
       ($("#ds-w") || {}).value,
       ($("#ds-f") || {}).value,
     );
-    impU(s) ? null : lzGainD(s, mm, "manual", calSel, !!hr);
+    lzGainD(s, mm, "manual", calSel, !!hr);
     dsOpen = false;
     save();
     render();
@@ -278,13 +278,7 @@ function studyDetail(sid, k, i) {
       const sx = (s.sessions || []).find(
         (q) => +new Date(q[0]) === +z.oa && +new Date(q[1]) === +z.ob,
       );
-      const fora =
-        (sx && sx[2]) ||
-        (impAt(s, fmt(z.oa)) === 0 &&
-          !((s.dp && s.dp[fmt(z.oa)]) >= Math.round(m)));
-      if (fora)
-        return `<p class='sub' style='margin:8px 0 0'>🚫 Fora do plano: não conta para streak e XP. Para mudar, toque em Editar e escolha "No plano".</p>`;
-      return `<p class='sub' style='margin:8px 0 0'>✅ No plano: conta para streak e XP. Para mudar, toque em Editar e escolha "Fora do plano".</p>`;
+      return "";
     })()}${sx0 ? `<div class='row' style='gap:8px;justify-content:flex-start'><button class='btn' data-se='edit' ${seAt}>✏️ Editar</button><button class='btn ghost danger' data-se='del' ${seAt}>🗑 Apagar</button></div>` : ""}`;
   }
   $("#sBody").style.setProperty("--c", s.color);
@@ -478,7 +472,6 @@ function render() {
   renderLazer();
   renderIdle();
   renderShop();
-  renderSplit();
   renderChBar();
   renderCh();
   renderContratos();
@@ -630,7 +623,7 @@ function mark(id) {
     ($("#w-" + id) || {}).value,
     ($("#f-" + id) || {}).value,
   );
-  impU(s) ? null : lzGainD(s, m, "manual", k, !!($("#h-" + id) || {}).value);
+  lzGainD(s, m, "manual", k, !!($("#h-" + id) || {}).value);
   const after = streak(s);
   save();
   popId = id;
@@ -830,7 +823,7 @@ document.addEventListener("click", (e) => {
       return;
     }
     addLog(s, d, mm, $("#pd-h").value, $("#pd-w").value, $("#pd-f").value);
-    impU(s) ? null : lzGainD(s, mm, "manual", d, !!$("#pd-h").value);
+    lzGainD(s, mm, "manual", d, !!$("#pd-h").value);
     save();
     render();
     detail(id);
@@ -1161,7 +1154,7 @@ function tStart(sid, tid) {
     tk = tid && s && (s.topics || []).find((x) => x.id === tid);
   const th = TECH[techId()],
     tech = th.f ? { id: techId(), f: th.f, b: th.b } : null,
-    unp = !!tpUnp || impU(s || {});
+    unp = false;
   tpUnp = null;
   const plannedMin = tech ? tech.f : tk ? tk.dur || tk.est || 45 : 45;
   const B0 = S.brk;
@@ -1213,7 +1206,7 @@ function askTask(sid) {
  ${L.length ? `<div class="tl">${L.map((x) => `<button class="btn" style="text-align:left" data-tp="${x.id}">${xn(x)}<small style="display:block;color:var(--muted)">${x.date < t ? "Atrasada · " + br(x.date) : "Hoje"}${x.est ? " · " + x.est + " min" : ""}</small></button>`).join("")}</div>` : `<p class="sub" style="margin:0">Nenhuma tarefa de hoje ou atrasada nesta matéria.</p>`}
  <label>Ou crie uma nova<input type="text" id="tp-n" maxlength="80" placeholder="Título da tarefa"></label><button class="btn main" data-tp="new">➕ Criar e iniciar</button>
  <button class="btn" data-tp="none">Iniciar sem tarefa</button>
- <label style="flex-direction:row;align-items:center;gap:8px;font-size:.9rem"><input type="checkbox" id="tp-u" style="width:auto"> Não planejada (só entra no total: sem streak, XP, lazer nem desafios; conta como ocioso)${impU(s) ? "<br><small>Esta matéria está fora do plano e conta como não planejada de qualquer forma.</small>" : ""}</label>
+
  <div class="tech" role="radiogroup" aria-label="Técnica de estudo"><span class="sub" style="margin:0">Técnica de estudo</span><div class="tq">${Object.entries(
    TECH,
  )
@@ -1290,7 +1283,7 @@ function drawTm() {
     return;
   }
   el.hidden = false;
-  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T || S.tpz ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : S.tpz ? S.tpz.T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.unp ? '<span class="tbadge">🚫 Fora do plano: conta como ocioso</span>' : ""}${T && T.hp ? `<span class="tbadge" title="Estude 10 min após a pausa para o bloco ficar contínuo. Se parar antes, vira 2 sessões e a pausa conta como ociosidade.">☕ Pausa em validação: <span class="tbrk" id="thprem">${hpRem()}</span></span>` : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T && !S.tpz ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${S.tpz ? `<span class="tbadge">⏸ Pausado · salva sozinho em <span class="tbrk" id="tpzrem">${tpzRem()}</span></span><button class="btn main" data-a="tresume">▶ Continuar</button><button class="btn" data-a="tstoph">⏹ Parar e Salvar</button>` : T ? `${T.tech ? "" : '<button class="btn main" data-a="thold" title="Ganha 5 min de pausa a cada 25 min estudados (acumula se você não pausar). Com menos de 25 min, salva o bloco. Depois de voltar, estude 10 min para a pausa valer.">⏸ Pausar</button>'}<button class="${T.tech ? "btn main" : "btn"}" data-a="tpause">⏹ Parar e Salvar</button>` : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
+  el.innerHTML = `<span aria-hidden="true">⏱</span><select id="tm-s" aria-label="Matéria do cronômetro"${T || S.tpz ? " disabled" : ""}>${A.map((s) => `<option value="${s.id}"${s.id === (T ? T.sid : S.tpz ? S.tpz.T.sid : tmSel) ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select><span class="clk" id="clk">${clk()}</span>${T && T.tid ? tkName(T) : ""}${T && T.hp ? `<span class="tbadge" title="Estude 10 min após a pausa para o bloco ficar contínuo. Se parar antes, vira 2 sessões e a pausa conta como ociosidade.">☕ Pausa em validação: <span class="tbrk" id="thprem">${hpRem()}</span></span>` : ""}${T && T.tech ? `<span class="tbadge">${TECH[T.tech.id].i} ${TECH[T.tech.id].n} ${T.tech.f}/${T.tech.b} · <span class="tbrk" id="trem">${remTxt()}</span></span>` : ""}${!T && S.brk ? `<span class="tbadge" id="tbrkw">${brkHtml()}</span><button class="btn main" data-a="tnext">▶ Próximo bloco</button><button class="ghost" data-a="tskip">Pular pausa</button>` : ""}${!T && !S.tpz ? `<select id="tm-tech" aria-label="Técnica de estudo" title="Técnica de estudo">${techOpts()}</select>` : ""}${S.tpz ? `<span class="tbadge">⏸ Pausado · salva sozinho em <span class="tbrk" id="tpzrem">${tpzRem()}</span></span><button class="btn main" data-a="tresume">▶ Continuar</button><button class="btn" data-a="tstoph">⏹ Parar e Salvar</button>` : T ? `${T.tech ? "" : '<button class="btn main" data-a="thold" title="Ganha 5 min de pausa a cada 25 min estudados (acumula se você não pausar). Com menos de 25 min, salva o bloco. Depois de voltar, estude 10 min para a pausa valer.">⏸ Pausar</button>'}<button class="${T.tech ? "btn main" : "btn"}" data-a="tpause">⏹ Parar e Salvar</button>` : `<button class="btn main" data-a="tplay">▶ ${tmLast ? "Retomar (novo bloco)" : "Iniciar"}</button>${S.tmPref === "none" ? '<button class="ghost" data-a="tpref">Perguntar a tarefa</button>' : '<button class="ghost" data-a="tplay0" title="Iniciar sem escolher tarefa">⚡ Sem tarefa</button>'} <label style="display:inline-flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;color:var(--muted)" title="Exige cumprir 80% da meta de tempo para evitar perda de lazer"><input type="checkbox" id="tm-ton" ${S.cf && S.cf.allOrNothing ? "checked" : ""}> ⚡ Tudo ou Nada</label>`}`;
 }
 const clk = () => {
   const t = S.timer

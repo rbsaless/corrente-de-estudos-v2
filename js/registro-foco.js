@@ -12,10 +12,7 @@ const impAt = (x, d) => {
   }
   return v;
 };
-const plOf = (x, d) =>
-  impAt(x, d) === 0
-    ? Math.min(x.days[d] || 0, (x.dp && x.dp[d]) || 0)
-    : Math.max(0, (x.days[d] || 0) - ((x.du && x.du[d]) || 0));
+const plOf = (x, d) => x.days[d] || 0; /* tudo conta: sem ideia de fora do plano */
 const plTot = (d) => S.subjects.reduce((a, x) => a + plOf(x, d), 0);
 const allTot = (d) => S.subjects.reduce((a, x) => a + (x.days[d] || 0), 0);
 function renderSplit() {
@@ -171,7 +168,6 @@ function seForm(b) {
   ${seBtns("dif", [[1, "Fácil"], [2, "No ponto"], [3, "Pesado"]], "Dificuldade do conteúdo", true)}
  </div>
  ${seBtns("rev", [[1, "Sim, revisar"], [0, "Não precisa"]], "Preciso revisar isso?", true)}
- ${seBtns("plano", [[1, "No plano"], [2, "Fora do plano"]], "Este estudo estava no plano ou fora do plano?", true)}
  <p class='sub' style='margin:0;font-size:.82rem'>Tudo opcional: tocar de novo desmarca. Tempo, streak e XP são recalculados.${q[2] ? "" : " Se mudar a matéria, a duração ou o dia, o lazer e os Elos desse bloco são estornados e creditados de novo."}${sePend.rev === 1 ? " Mudar a revisão para “Não precisa” não apaga as revisões já agendadas." : ""}</p>
  <div class='row'><button class='btn' data-se='cancel' ${at}>Cancelar</button><button class='btn main' data-se='save' ${at}>Salvar</button></div>`;
   const t0 = $("#se-t"),
@@ -262,7 +258,7 @@ $("#sdlg").addEventListener("click", (e) => {
       time: $("#se-t").value,
       dur,
       sid: $("#se-s").value,
-      unp: sePend && sePend.plano ? sePend.plano === 2 : undefined,
+      unp: false,
       log: {
         w: $("#se-w").value,
         f: sePend ? sePend.f : 0,

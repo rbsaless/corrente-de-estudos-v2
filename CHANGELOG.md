@@ -1,5 +1,17 @@
 # Changelog
 
+## Tudo conta: fim do fora do plano (2027-01-01)
+
+- Removida a ideia de estudo fora do plano não contar: todo
+  minuto estudado vale para streak, XP, lazer, Elos e desafios,
+  em qualquer matéria, inclusive importância nenhuma.
+- Saíram a caixinha "Não planejada" do cronômetro, o Tipo
+  Planejada/Não planejada, os botões no plano/fora do plano e a
+  seção Total × planejado.
+- Dados antigos intactos: nenhum minuto muda; streak e XP
+  históricos são recalculados contando tudo, então podem subir.
+  Importância nenhuma continua fora só do plano semanal sugerido.
+
 ## Linha do tempo: no plano / fora do plano (2027-01-01)
 
 - Ao editar um bloco da linha do tempo, dá para mudar se aquele
