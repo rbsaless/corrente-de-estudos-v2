@@ -45,11 +45,23 @@ test("ordenação: maior tempo estudado primeiro, empate pela meta e nome", () =
   assert.ok(pos("Japanese") < pos("Korean"), "empate total: nome");
 });
 
-test("desativada some do Planejado × realizado, mas histórico conta no total", () => {
+test("arquivada com tempo no período aparece no Planejado × realizado", () => {
   const html = mount([subj("spi", "Spiritual", 45), subj("old", "Antiga", 100, true)]);
-  assert.ok(!html.includes("Antiga"), "não lista a desativada");
-  assert.ok(html.includes("145 min"), "total inclui o histórico dela");
-  assert.ok(html.includes("desativadas"));
+  assert.ok(html.includes("Antiga"), "lista a arquivada que tem tempo");
+  assert.ok(html.includes("(arquivada)"), "rotulada discretamente");
+  assert.ok(html.indexOf("Antiga") < html.indexOf("Spiritual"), "ordenação maior tempo primeiro vale para ela");
+  assert.ok(html.includes("145 min"), "total soma tudo");
+  assert.ok(!html.includes("de desativadas"), "nota antiga removida");
+});
+
+test("arquivada sem tempo e ativa sem tempo/meta não aparecem", () => {
+  const html = mount([subj("spi", "Spiritual", 45), subj("old", "Antiga", 0, true), subj("zzz", "Zerada", 0)]);
+  assert.ok(!html.includes("Antiga"), "arquivada sem tempo fora");
+  assert.ok(!html.includes("Zerada"), "ativa sem tempo e sem meta fora");
+});
+
+test("mais/menos estudada inclui arquivada com tempo", () => {
+  assert.ok(rel.includes("mais/menos estudada: todas com tempo no período, arquivadas incluídas"));
 });
 
 test("matéria antiga sem flag é ativa", () => {

@@ -52,7 +52,6 @@
       }
     });
     const rows = S.subjects
-      .filter((s) => !s.arch) /* matéria desativada/arquivada some daqui */
       .map((s) => {
         const real = keysMin(keys, s),
           pl = keys.reduce((a, k) => a + plOf(s, k), 0);
@@ -60,29 +59,31 @@
           s,
           real,
           fora: Math.max(0, real - pl),
-          meta: meta[s.id] || 0,
+          /* meta é do plano: só matéria ativa; tempo estudado aparece sempre */
+          meta: s.arch ? 0 : meta[s.id] || 0,
         };
       })
+      /* tem tempo estudado no período, aparece — arquivada ou não.
+         Sem tempo, só aparece pela meta do plano (matéria ativa). */
       .filter((r) => r.real > 0 || r.meta > 0)
       .sort((a, b) => b.real - a.real || b.meta - a.meta || String(a.s.name).localeCompare(String(b.s.name))); /* maior tempo estudado primeiro */
     let o = h3("🎯 Planejado × realizado por matéria");
     if (!rows.length)
       return o + note("Nenhum estudo nem meta de plano neste período.");
-    const archReal = S.subjects.filter((x) => x.arch).reduce((a, x) => a + keysMin(keys, x), 0),
-      tot = rows.reduce((a, r) => a + r.real, 0) + archReal, /* histórico de desativada continua no total */
+    const tot = rows.reduce((a, r) => a + r.real, 0), /* todas com tempo estão na lista, arquivadas incluídas */
       fora = rows.reduce((a, r) => a + r.fora, 0),
       wm = rows.filter((r) => r.meta > 0),
       mT = wm.reduce((a, r) => a + r.meta, 0),
       okT = wm.reduce((a, r) => a + Math.min(r.real, r.meta), 0),
       mx = Math.max(...rows.map((r) => Math.max(r.real, r.meta)), 1);
-    o += `<div class="hsum">${rdCd(hh(tot), "estudado" + (archReal ? " (inclui " + hh(archReal) + " de desativadas)" : ""))}${cov && mT ? rdCd(hh(mT), "meta do plano") + rdCd(pc(okT, mT) + "%", "do plano cumprido") : ""}${rdCd(hh(fora), "fora do plano (" + pc(fora, tot) + "%)")}</div>`;
+    o += `<div class="hsum">${rdCd(hh(tot), "estudado")}${cov && mT ? rdCd(hh(mT), "meta do plano") + rdCd(pc(okT, mT) + "%", "do plano cumprido") : ""}${rdCd(hh(fora), "fora do plano (" + pc(fora, tot) + "%)")}</div>`;
     o += rows
       .map((r) => {
         const cmp =
           cov && r.meta
             ? `<span class="sub" style="font-size:.82rem">meta ${hh(r.meta)} · ${rdS(rdDp(r.real, r.meta))}</span>`
             : "";
-        return `<div style="margin:10px 0"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:.9rem;overflow-wrap:anywhere"><i class="rx-dot" style="background:${r.s.color}"></i>${esc(r.s.name)}</span><b>${hh(r.real)}</b>${cmp}</div><div class="rx-pb"><div style="width:${r.real > 0 ? Math.max(2, Math.round((r.real / mx) * 100)) : 0}%;background:${r.s.color}"></div>${cov && r.meta ? `<i style="left:${Math.min(99, Math.round((r.meta / mx) * 100))}%" title="meta do plano: ${hh(r.meta)}"></i>` : ""}</div>${r.fora > 0 && r.real ? `<small style="display:block;color:var(--muted);margin-top:2px">${hh(r.fora)} fora do plano</small>` : ""}</div>`;
+        return `<div style="margin:10px 0"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:.9rem;overflow-wrap:anywhere"><i class="rx-dot" style="background:${r.s.color}"></i>${esc(r.s.name)}${r.s.arch ? ' <span class="sub" style="font-size:.82rem">(arquivada)</span>' : ""}</span><b>${hh(r.real)}</b>${cmp}</div><div class="rx-pb"><div style="width:${r.real > 0 ? Math.max(2, Math.round((r.real / mx) * 100)) : 0}%;background:${r.s.color}"></div>${cov && r.meta ? `<i style="left:${Math.min(99, Math.round((r.meta / mx) * 100))}%" title="meta do plano: ${hh(r.meta)}"></i>` : ""}</div>${r.fora > 0 && r.real ? `<small style="display:block;color:var(--muted);margin-top:2px">${hh(r.fora)} fora do plano</small>` : ""}</div>`;
       })
       .join("");
     if (cov && mT) {

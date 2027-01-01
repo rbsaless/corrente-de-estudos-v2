@@ -1,5 +1,16 @@
 # Changelog
 
+## Resumo: matéria com tempo estudado sempre aparece (2027-01-01)
+
+- Correção: no "Planejado × realizado por matéria", toda
+  matéria com tempo estudado no período aparece na lista,
+  arquivada ou não, rotulada "(arquivada)" quando for o caso.
+  Matéria sem tempo estudado no período não aparece, salvo
+  pela meta do plano quando ativa.
+- "Mais estudada" e "Menos estudada" seguem a mesma regra.
+- Saiu a nota "inclui X de desativadas" do total, porque
+  agora elas estão na lista.
+
 ## Plano semanal: retirada da lista de matérias (2027-01-01)
 
 - Correção: saiu a lista de chips de matérias do Plano semanal

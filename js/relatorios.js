@@ -45,7 +45,11 @@ function repData(v, off) {
     tot = S.subjects.reduce((a, s) => a + keysMin(keys, s), 0),
     prev = S.subjects.reduce((a, s) => a + keysMin(Q.keys, s), 0),
     days = new Set(),
-    st = act.filter((o) => o.m > 0);
+    /* mais/menos estudada: todas com tempo no período, arquivadas incluídas */
+    st = S.subjects
+      .map((s) => ({ s, m: keysMin(keys, s) }))
+      .filter((o) => o.m > 0)
+      .sort((x, y) => y.m - x.m);
   S.subjects.forEach((s) =>
     keys.forEach((k) => {
       if (k in s.days) days.add(k);
