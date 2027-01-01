@@ -278,11 +278,13 @@ function studyDetail(sid, k, i) {
       const sx = (s.sessions || []).find(
         (q) => +new Date(q[0]) === +z.oa && +new Date(q[1]) === +z.ob,
       );
-      if (impAt(s, fmt(z.oa)) === 0)
-        return `<p class='sub' style='margin:8px 0 0'>🚫 Matéria fora do plano neste dia: não planejada.</p>`;
-      if (sx && sx[2])
-        return `<p class='sub' style='margin:8px 0 0'>🚫 Sessão não planejada.</p>`;
-      return `<p class='sub' style='margin:8px 0 0;font-size:.85rem'>Se foi um estudo fora do plano, você pode marcar. É definitivo: não dá para voltar a planejada.</p><button class='btn' data-mku='${sid}' data-ma='${+z.oa}' data-mb='${+z.ob}'>🚫 Marcar como não planejada</button>`;
+      const fora =
+        (sx && sx[2]) ||
+        (impAt(s, fmt(z.oa)) === 0 &&
+          !((s.dp && s.dp[fmt(z.oa)]) >= Math.round(m)));
+      if (fora)
+        return `<p class='sub' style='margin:8px 0 0'>🚫 Fora do plano: não conta para streak e XP. Para mudar, toque em Editar e escolha "No plano".</p>`;
+      return `<p class='sub' style='margin:8px 0 0'>✅ No plano: conta para streak e XP. Para mudar, toque em Editar e escolha "Fora do plano".</p>`;
     })()}${sx0 ? `<div class='row' style='gap:8px;justify-content:flex-start'><button class='btn' data-se='edit' ${seAt}>✏️ Editar</button><button class='btn ghost danger' data-se='del' ${seAt}>🗑 Apagar</button></div>` : ""}`;
   }
   $("#sBody").style.setProperty("--c", s.color);

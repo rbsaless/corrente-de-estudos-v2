@@ -1394,7 +1394,7 @@ function renderDD() {
         off = impAt(s, k) === 0;
       if (r.t === "s") {
         const m = Math.round((r.b - r.a) / 6e4),
-          unp = !!r.q[2] || off,
+          unp = !!r.q[2] || (off && !((s.dp && s.dp[k]) >= m)),
           span = fmt(r.b) !== k ? ` · termina em ${br(fmt(r.b))}` : "",
           at = `data-sid="${s.id}" data-ma="${+r.a}" data-mb="${+r.b}"`;
         return `<div class="hrow ddr" style="--c:${s.color}"><div class="hh2"><b>${esc(s.name)}${s.arch ? " (arquivada)" : ""}</b><span class="est">${r.q[3] ? "⏱ Cronômetro" : "🕒 Registro com horário"}${span}</span></div>
