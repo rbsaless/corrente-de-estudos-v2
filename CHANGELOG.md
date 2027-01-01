@@ -1,19 +1,15 @@
 # Changelog
 
-## Plano semanal: ativar/desativar tudo (2027-01-01)
+## Plano semanal: botão simples de ativar/desativar (2027-01-01)
 
-- O Plano semanal sugerido ganhou um interruptor geral no
-  cabeçalho. Desativado, a ideia inteira do plano sai de cena:
-  sem distribuição de tempo, sem meta do plano, sem blocos, sem
-  objetivo do dia ligado a ele e sem meta nova no
-  "Planejado × realizado". A seção fica recolhida e escurecida,
-  com o interruptor visível para reativar.
-- Nada é apagado: plano salvo, metas e histórico continuam
-  guardados, e reativar volta tudo como estava. A preferência
-  fica salva junto das configurações do plano e sincroniza
-  entre aparelhos. Padrão: ativado. Desativado fica desativado
-  sem prazo — a seção continua visível e escurecida, e só volta
-  quando você reativar no interruptor, nem que seja o ano inteiro.
+- Correção: o Plano semanal sugerido voltou a ficar exatamente
+  como estava. Entrou apenas um botão simples, "Desativar plano
+  semanal" / "Ativar plano semanal".
+- Desativado, a ideia inteira do plano semanal sugerido fica
+  desativada e não aparece nada relacionado a ela em outros
+  lugares, até reativar. Na seção fica só o título escurecido
+  com o botão de ativar.
+- Nada é apagado e desativado fica sem prazo, até você reativar.
 
 ## Matéria: ordenar por tempo estudado e ativar/desativar (2027-01-01)
 

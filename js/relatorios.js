@@ -726,7 +726,7 @@ function pnHtml() {
  <div class="pn-lay"><div class="pn-cal"><div class="ch"><b>${MESES[m - 1]} de ${y}</b><span style="display:flex;gap:6px"><button class="btn" data-a="pnnav" data-v="-1" aria-label="Mês anterior">‹</button><button class="btn" data-a="pnnav" data-v="0">Hoje</button><button class="btn" data-a="pnnav" data-v="1" aria-label="Próximo mês">›</button></span></div><div class="cg">${cells}</div>${strip}</div>
  <div class="pn-tk"><b>${pnV === "week" ? "Semana de " + br(wk[0]) + " a " + br(wk[6]) : MESES[m - 1] + " de " + y}</b><p class="sub" style="margin:2px 0 0;font-size:.8rem">Todas as pendentes (as de outras datas ficam ao final, esmaecidas). Toque no nome ou no ✏️ para editar. Tarefa nova entra em ${br(pnSel)}.</p><div class="pn-grid">${subs}</div></div></div></div>
  ${tkHtml(true)}
- ${cfg("🎯 Meta e plano da semana", (P ? `<p class="sub" style="margin-top:0">Meta atual: <b style="color:var(--ink)">${hh(P.Teff)}</b> (${P.T.src}) · estudado <b style="color:var(--ink)">${hh(P.doneNow)}</b> · falta <b style="color:var(--ink)">${hh(P.remWeek)}</b>.</p>` : "") + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Meta semanal de tempo total: <input id="pn-gh" type="number" min="0" value="${Math.floor(gm / 60)}" style="width:60px">h <input id="pn-gm" type="number" min="0" max="59" value="${gm % 60}" style="width:60px">min <button class="btn" data-a="pngoal">Salvar meta</button></div>${planOn() ? `<div style="margin-top:10px"><button class="btn main" data-a="plapply">➕ Adicionar plano sugerido ao calendário</button></div>` : `<p class="sub" style="margin:10px 0 0;font-size:.8rem">Plano semanal desativado.</p>`}`, 1)}
+ ${cfg("🎯 Meta e plano da semana", (P ? `<p class="sub" style="margin-top:0">Meta atual: <b style="color:var(--ink)">${hh(P.Teff)}</b> (${P.T.src}) · estudado <b style="color:var(--ink)">${hh(P.doneNow)}</b> · falta <b style="color:var(--ink)">${hh(P.remWeek)}</b>.</p>` : "") + `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">Meta semanal de tempo total: <input id="pn-gh" type="number" min="0" value="${Math.floor(gm / 60)}" style="width:60px">h <input id="pn-gm" type="number" min="0" max="59" value="${gm % 60}" style="width:60px">min <button class="btn" data-a="pngoal">Salvar meta</button></div>${planOn() ? `<div style="margin-top:10px"><button class="btn main" data-a="plapply">➕ Adicionar plano sugerido ao calendário</button></div>` : ""}`, 1)}
  ${cfg("📝 Provas próximas", ex.length ? ex.map((o) => `<div>📝 <b>${esc(o.s.name)}</b> · ${esc(o.x.name)} · ${br(o.x.date)} (${o.n === 0 ? "hoje" : "em " + o.n + " dia" + pl(o.n)})</div>`).join("") : '<p class="sub" style="margin:0">Nenhuma prova marcada.</p>')}
  ${cfg(
    "⚙️ Ajustes em outras telas",
@@ -1948,14 +1948,12 @@ function repBanner() {
 
 /* ----- Plano semanal sugerido ----- */
 let pOff = 0;
-/* Interruptor geral do plano semanal: preferência sincronizável em S.planCfg.on
-   (mesmo lugar do perfil/estimativa do plano). Ausente = ativado (padrão).
-   Desativado, planBuild devolve null: sem distribuição, meta, blocos, objetivo
-   do dia do plano nem snapshot novo — como se o plano não existisse. */
+/* Botão simples de ativar/desativar o plano semanal: preferência sincronizável
+   em S.planCfg.on. Ausente = ativado. Desativado, planBuild devolve null e nada
+   do plano aparece em outros lugares, até reativar. */
 const planOn = () => !(S.planCfg && S.planCfg.on === false);
 function plSecTogHtml() {
-  const on = planOn();
-  return `<button class="btn${on ? " main" : ""}" data-a="plsectog" role="switch" aria-checked="${on}" title="${on ? "Desativar" : "Ativar"} o plano semanal" style="display:inline-flex;align-items:center;gap:8px;max-width:100%;${on ? "" : "opacity:.55;filter:grayscale(1)"}"><span aria-hidden="true" style="display:inline-block;width:34px;height:18px;border-radius:999px;background:${on ? "var(--flame)" : "var(--muted)"};position:relative;flex:none"><i style="position:absolute;top:2px;${on ? "right:2px" : "left:2px"};width:14px;height:14px;border-radius:50%;background:#fff"></i></span><span>Plano semanal ${on ? "ativado" : "desativado"}</span></button>`;
+  return `<button class="btn" data-a="plsectog">${planOn() ? "Desativar plano semanal" : "Ativar plano semanal"}</button>`;
 }
 function weekTarget() {
   const g = weeklyGoals()
@@ -2516,11 +2514,11 @@ function plTogHtml() {
 }
 function planHtml() {
   if (!planOn())
-    return `<div class="mgs" style="opacity:.75;filter:grayscale(.6)"><div class="ch"><h2 style="text-transform:none">Plano semanal sugerido</h2>${plSecTogHtml()}</div><p class="sub" style="margin:0">O plano semanal está <b>desativado</b>: sem distribuição de tempo, sem meta do plano, sem blocos e sem objetivo do dia ligado a ele. Nada foi apagado — plano salvo, metas e histórico continuam guardados. Toque no interruptor para reativar e tudo volta como estava.</p></div>`;
+    return `<div class="mgs" style="opacity:.6;filter:grayscale(1)"><div class="ch"><h2 style="text-transform:none">Plano semanal sugerido</h2>${plSecTogHtml()}</div></div>`;
   const P = planBuild(pOff),
     seg = `<div class="seg" role="group" aria-label="Semana"><button class="${pOff === 0 ? "on" : ""}" data-a="plnav" data-v="0">Esta semana</button><button class="${pOff === 1 ? "on" : ""}" data-a="plnav" data-v="1">Próxima semana</button></div>`;
   if (!P)
-    return `<div class="mgs"><div class="ch"><h2>Plano semanal</h2>${plSecTogHtml()}</div>${plTogHtml()}<p class="sub">Nenhuma matéria ativa para montar o plano. Ative uma acima.</p></div>`;
+    return `<div class="mgs"><div class="ch"><h2>Plano semanal</h2></div>${plTogHtml()}<p class="sub">Nenhuma matéria ativa para montar o plano. Ative uma acima.</p><div style="margin-top:10px">${plSecTogHtml()}</div></div>`;
   if (planSnapSync(P)) save();
   const t = fmt(now()),
     ex = exams(),
@@ -2618,11 +2616,11 @@ function planHtml() {
         )
         .join("")}</select>`,
     )}${plLab("Tempo de tarefa sem estimativa (min)", `<input type="number" data-plcfg="est" min="15" max="240" step="15" value="${cfg.est}" style="width:90px" aria-label="Tempo padrão de tarefa sem estimativa">`)}${locked ? `<button class="btn" data-a="plunlock">Limpar travas da semana</button>` : ""}</div>`;
-  return `<div class="mgs"><div class="ch"><h2 style="text-transform:none">Plano semanal sugerido</h2>${plSecTogHtml()}${seg}</div>
+  return `<div class="mgs"><div class="ch"><h2 style="text-transform:none">Plano semanal sugerido</h2>${seg}</div>
  ${obj}${warn}
  <p class="sub" style="margin-top:0">${intro}</p>${plTogHtml()}${bar}
  <div class="pg">${days}</div>
- <div class="fa" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn main" data-a="plapply">Adicionar ao calendário</button></div>
+ <div class="fa" style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn main" data-a="plapply">Adicionar ao calendário</button>${plSecTogHtml()}</div>
  <p class="sub" style="margin:8px 0 0;font-size:.8rem">Só entram os blocos de estudo que ainda não existem no calendário (as tarefas 📌 já estão lá); os já criados mantêm o tempo. Para hoje, entra o que ainda falta. Toque num bloco de matéria para fixar ou mudar o tempo dele naquele dia (🔒); 0 = não estudar a matéria nesse dia.</p></div>
 `;
 }

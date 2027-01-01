@@ -32,7 +32,8 @@ test("padrão ativado: sem preferência, planCfg vazio ou on=true", () => {
 test("preferência persiste em S.planCfg.on (sincronizável) e alterna", () => {
   assert.ok(rel.includes("S.planCfg.on = !planOn()"));
   assert.ok(rel.includes('data-a="plsectog"'));
-  assert.ok(rel.includes('role="switch"'));
+  assert.ok(rel.includes('"Desativar plano semanal"') && rel.includes('"Ativar plano semanal"'), "botão simples");
+  assert.ok(!rel.includes('role="switch"'), "sem interruptor desenhado");
 });
 
 test("desativado: planBuild null e nenhum snapshot novo", () => {
@@ -40,19 +41,20 @@ test("desativado: planBuild null e nenhum snapshot novo", () => {
   assert.ok(rel.includes("if (!planOn() || !P || P.off !== 0) return false;"));
 });
 
-test("desativado: seção recolhida/escurecida com interruptor visível", () => {
-  const i = rel.indexOf("if (!planOn())\n    return");
+test("desativado: seção mínima escurecida só com botão de ativar", () => {
+  const i = rel.indexOf("function planHtml()");
   assert.ok(i > 0);
-  const seg = rel.slice(i, i + 700);
-  assert.ok(seg.includes("plSecTogHtml()"), "interruptor continua no lugar da seção");
+  const seg = rel.slice(i, rel.indexOf("\n", rel.indexOf("return", i)));
+  assert.ok(seg.includes("plSecTogHtml()"), "botão continua no lugar da seção");
   assert.ok(seg.includes("grayscale"), "escurecida");
-  assert.ok(seg.includes("desativado"));
+  assert.ok(!seg.includes("Objetivo de hoje") && !seg.includes("plTogHtml"), "sem conteúdo do plano");
   assert.ok(!seg.includes("pg\""), "sem grade de blocos");
   assert.ok(!seg.includes("Objetivo de hoje"), "sem objetivo do dia do plano");
 });
 
-test("ativado: interruptor no cabeçalho da seção normal", () => {
-  assert.ok(rel.includes("Plano semanal sugerido</h2>${plSecTogHtml()}${seg}"));
+test("ativado: layout original, botão simples no fim da seção", () => {
+  assert.ok(rel.includes("Plano semanal sugerido</h2>${seg}"), "cabeçalho como estava");
+  assert.ok(rel.includes('data-a="plapply">Adicionar ao calendário</button>${plSecTogHtml()}'), "botão simples ao lado de Adicionar ao calendário");
 });
 
 test("controle de matérias do plano some quando desativado", () => {
@@ -88,7 +90,7 @@ function mount(planCfg) {
 test("Planejado × realizado: desativado não usa meta do plano; ativado usa", () => {
   const off = mount({ on: false });
   assert.ok(!off.includes("meta do plano</div>") && !off.includes("do plano cumprido"), "sem meta quando desativado");
-  assert.ok(off.includes("plano semanal está desativado"));
+  assert.ok(!off.includes("plano semanal está desativado"), "sem relação em outro lugar");
   assert.ok(off.includes("45 min"), "realizado continua");
   const on = mount(undefined);
   assert.ok(on.includes("do plano cumprido"), "ativado mantém a meta (padrão)");
@@ -96,7 +98,7 @@ test("Planejado × realizado: desativado não usa meta do plano; ativado usa", (
 
 test("sem prazo: nada reativa sozinho por semana/ano/virada", () => {
   const writes = rel.match(/S\.planCfg\.on\s*=(?!=)[^;]+;/g) || [];
-  assert.deepStrictEqual(writes, ["S.planCfg.on = !planOn();"], "só o interruptor muda o estado");
+  assert.deepStrictEqual(writes, ["S.planCfg.on = !planOn();"], "só o botão muda o estado");
   assert.ok(!/planCfg\.on.*(getFullYear|monday|wkKeys)/.test(rel));
 });
 

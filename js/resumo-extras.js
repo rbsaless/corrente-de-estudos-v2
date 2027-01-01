@@ -104,7 +104,7 @@
     const exp = past.length;
     if (!cov)
       o += note(
-        S.planCfg && S.planCfg.on === false ? "O plano semanal está desativado, então não há meta do plano aqui — só o que foi estudado. Reative o plano semanal para a comparação com a meta voltar." : "Ainda não há plano gravado neste período, então só aparece o que foi estudado. O plano de cada dia é gravado quando você abre Planejar → Plano semanal; a partir daí a comparação com a meta aparece aqui.",
+        S.planCfg && S.planCfg.on === false ? "Só aparece o que foi estudado neste período." : "Ainda não há plano gravado neste período, então só aparece o que foi estudado. O plano de cada dia é gravado quando você abre Planejar → Plano semanal; a partir daí a comparação com a meta aparece aqui.",
       );
     else if (cov < exp)
       o += note(
