@@ -132,7 +132,7 @@
     o += `<h3>🏅 Classificação geral de todos os tempos</h3>`;
     const mx = Math.max(...d.ranking.map((r) => r.m), 1);
     o += d.ranking.map((r, i) =>
-      `<div style="margin:10px 0"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="sub" style="font-size:.85rem;min-width:1.6em;text-align:right">${i + 1}.</span><span style="font-size:.9rem;overflow-wrap:anywhere"><i class="rx-dot" style="background:${r.s.color}"></i>${esc(r.s.name)}${r.s.arch ? ' <span class="sub" style="font-size:.82rem">(arquivada)</span>' : ""}</span><b>${hh(r.m)}</b><span class="sub" style="font-size:.82rem">${pct(r.m, d.total)} do total</span></div><div class="rx-pb"><div style="width:${Math.max(2, Math.round((r.m / mx) * 100))}%;background:${r.s.color}"></div></div></div>`
+      `<div style="margin:10px 0"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="sub" style="font-size:.85rem;min-width:1.6em;text-align:right">${i + 1}.</span><span style="font-size:.9rem;overflow-wrap:anywhere"><i class="rx-dot" style="background:${r.s.color}"></i>${esc(r.s.name)}${typeof rsArrow==="function"?rsArrow("historico",r.s.id):""}${r.s.arch ? ' <span class="sub" style="font-size:.82rem">(arquivada)</span>' : ""}</span><b>${hh(r.m)}</b><span class="sub" style="font-size:.82rem">${pct(r.m, d.total)} do total</span></div><div class="rx-pb"><div style="width:${Math.max(2, Math.round((r.m / mx) * 100))}%;background:${r.s.color}"></div></div></div>`
     ).join("");
     /* 3) evolução ano a ano */
     o += `<h3>📈 Evolução ano a ano</h3>`;

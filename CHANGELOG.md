@@ -1,5 +1,15 @@
 # Changelog
 
+## Classificação: setinhas de posição (2027-01-01)
+
+- Na classificação geral do Histórico e no Planejado × realizado
+  (dia, semana, mês e ano), setinha depois do nome comparando com
+  o save anterior: ▲ verde ganhou posição, ▼ amarela perdeu,
+  sem seta ficou igual.
+- Atualiza a cada save com mudança real de tempo estudado; save
+  de rotina não apaga as setinhas. Guardado neste aparelho, fora
+  do estado sincronizado.
+
 ## Resumo: visão Histórico (2027-01-01)
 
 - O Acompanhar - Resumo ganhou a visão "Histórico", ao lado de
