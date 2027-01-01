@@ -279,9 +279,7 @@ function studyDetail(sid, k, i) {
         (q) => +new Date(q[0]) === +z.oa && +new Date(q[1]) === +z.ob,
       );
       const fora =
-        (sx && sx[2]) ||
-        (impAt(s, fmt(z.oa)) === 0 &&
-          !((s.dp && s.dp[fmt(z.oa)]) >= Math.round(m)));
+        (sx && sx[2]) || (impAt(s, fmt(z.oa)) === 0 && !(sx && sx[5]));
       if (fora)
         return `<p class='sub' style='margin:8px 0 0'>🚫 Fora do plano: não conta para streak e XP. Para mudar, toque em Editar e escolha "No plano".</p>`;
       return `<p class='sub' style='margin:8px 0 0'>✅ No plano: conta para streak e XP. Para mudar, toque em Editar e escolha "Fora do plano".</p>`;

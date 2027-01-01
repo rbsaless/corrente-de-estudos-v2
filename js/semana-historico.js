@@ -1218,7 +1218,8 @@ function sessEdit(s, q, o) {
     oldP = sessParts(a0, b0),
     newP = sessParts(na, nb),
     q2Old = !!q[2],
-    unpOld = q2Old || impAt(s, fmt(a0)) === 0,
+    q5Old = !!q[5],
+    unpOld = q2Old || (impAt(s, fmt(a0)) === 0 && !q[5]),
     /* o.unp manda (linha do tempo: no plano / fora do plano, dos dois
        lados); sem ele, trocar para matéria fora do plano marca fora */
     unp =
@@ -1229,6 +1230,7 @@ function sessEdit(s, q, o) {
       dur !== oldDur || fmt(na) !== fmt(a0) || moved || unp !== unpOld,
     rf = changed ? lzRefundSess(s, q) : null;
   q[2] = unp ? 1 : 0;
+  if (!unp && impAt(ns, fmt(na)) === 0) q[5] = 1; else delete q[5];
   const clean = (x) => {
     x.du = x.du || {};
     Object.keys(x.days).forEach((d) => {
@@ -1249,7 +1251,7 @@ function sessEdit(s, q, o) {
   oldP.forEach(([d, m]) => {
     s.days[d] = Math.max(0, (s.days[d] || 0) - Math.round(m));
     if (unpOld) s.du[d] = Math.max(0, (s.du[d] || 0) - Math.round(m));
-    if (!q2Old && impAt(s, d) === 0)
+    if (q5Old && impAt(s, d) === 0)
       s.dp[d] = Math.max(0, (s.dp[d] || 0) - Math.round(m));
   });
   newP.forEach(([d, m]) => {
@@ -1394,7 +1396,7 @@ function renderDD() {
         off = impAt(s, k) === 0;
       if (r.t === "s") {
         const m = Math.round((r.b - r.a) / 6e4),
-          unp = !!r.q[2] || (off && !((s.dp && s.dp[k]) >= m)),
+          unp = !!r.q[2] || (off && !r.q[5]),
           span = fmt(r.b) !== k ? ` · termina em ${br(fmt(r.b))}` : "",
           at = `data-sid="${s.id}" data-ma="${+r.a}" data-mb="${+r.b}"`;
         return `<div class="hrow ddr" style="--c:${s.color}"><div class="hh2"><b>${esc(s.name)}${s.arch ? " (arquivada)" : ""}</b><span class="est">${r.q[3] ? "⏱ Cronômetro" : "🕒 Registro com horário"}${span}</span></div>

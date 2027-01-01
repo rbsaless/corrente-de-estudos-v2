@@ -149,7 +149,7 @@ function seForm(b) {
     cans: g ? val(g.cans, 3) : 0,
     dif: g ? val(g.dif, 3) : 0,
     rev: g && (g.rev === 1 || g.rev === 0) ? g.rev : null,
-    plano: q[2] || (impAt(s, fmt(a)) === 0 && !((s.dp && s.dp[fmt(a)]) >= dur)) ? 2 : 1,
+    plano: q[2] || (impAt(s, fmt(a)) === 0 && !q[5]) ? 2 : 1,
   };
   const materias = S.subjects.filter((x) => !x.arch || x.id === s.id);
   $("#sBody").innerHTML =
