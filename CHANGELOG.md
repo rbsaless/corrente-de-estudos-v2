@@ -1,5 +1,11 @@
 # Changelog
 
+## Resumo: posições numeradas (2027-01-01)
+
+- A lista do "Planejado × realizado por matéria" agora
+  mostra a posição de cada matéria: 1. 2. 3. ..., na ordem
+  exibida. A lista "Matérias" da visão do dia segue o mesmo.
+
 ## Resumo: matéria com tempo estudado sempre aparece (2027-01-01)
 
 - Correção: no "Planejado × realizado por matéria", toda

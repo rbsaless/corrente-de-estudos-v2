@@ -80,4 +80,14 @@ test("desativada fora da distribuição do plano (planBuild/plSkip já filtram a
   assert.ok(rel.includes("const plSkip = (s, x) =>\n  s.arch ||"));
 });
 
+test("numeração 1. 2. 3. na ordem exibida", () => {
+  const html = mount([subj("spi", "Spiritual", 45), subj("old", "Antiga", 100, true), subj("kor", "Korean", 10)]);
+  const p1 = html.indexOf("1.</span>"), p2 = html.indexOf("2.</span>"), p3 = html.indexOf("3.</span>");
+  assert.ok(p1 > -1 && p2 > p1 && p3 > p2, "posições numeradas em ordem");
+  assert.ok(p1 < html.indexOf("Antiga") && html.indexOf("Antiga") < p2, "1. é a primeira da lista");
+  assert.ok(p2 < html.indexOf("Spiritual") && html.indexOf("Spiritual") < p3, "2. é a segunda");
+  assert.ok(p3 < html.indexOf("Korean"), "3. é a terceira");
+  assert.ok(rel.includes("${i + 1}.</span>"), "lista Matérias do dia também numerada");
+});
+
 console.log(passed + " testes OK");

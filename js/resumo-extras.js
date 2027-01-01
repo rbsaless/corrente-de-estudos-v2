@@ -78,12 +78,12 @@
       mx = Math.max(...rows.map((r) => Math.max(r.real, r.meta)), 1);
     o += `<div class="hsum">${rdCd(hh(tot), "estudado")}${cov && mT ? rdCd(hh(mT), "meta do plano") + rdCd(pc(okT, mT) + "%", "do plano cumprido") : ""}${rdCd(hh(fora), "fora do plano (" + pc(fora, tot) + "%)")}</div>`;
     o += rows
-      .map((r) => {
+      .map((r, i) => {
         const cmp =
           cov && r.meta
             ? `<span class="sub" style="font-size:.82rem">meta ${hh(r.meta)} · ${rdS(rdDp(r.real, r.meta))}</span>`
             : "";
-        return `<div style="margin:10px 0"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span style="font-size:.9rem;overflow-wrap:anywhere"><i class="rx-dot" style="background:${r.s.color}"></i>${esc(r.s.name)}${r.s.arch ? ' <span class="sub" style="font-size:.82rem">(arquivada)</span>' : ""}</span><b>${hh(r.real)}</b>${cmp}</div><div class="rx-pb"><div style="width:${r.real > 0 ? Math.max(2, Math.round((r.real / mx) * 100)) : 0}%;background:${r.s.color}"></div>${cov && r.meta ? `<i style="left:${Math.min(99, Math.round((r.meta / mx) * 100))}%" title="meta do plano: ${hh(r.meta)}"></i>` : ""}</div>${r.fora > 0 && r.real ? `<small style="display:block;color:var(--muted);margin-top:2px">${hh(r.fora)} fora do plano</small>` : ""}</div>`;
+        return `<div style="margin:10px 0"><div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="sub" style="font-size:.85rem;min-width:1.6em;text-align:right">${i + 1}.</span><span style="font-size:.9rem;overflow-wrap:anywhere"><i class="rx-dot" style="background:${r.s.color}"></i>${esc(r.s.name)}${r.s.arch ? ' <span class="sub" style="font-size:.82rem">(arquivada)</span>' : ""}</span><b>${hh(r.real)}</b>${cmp}</div><div class="rx-pb"><div style="width:${r.real > 0 ? Math.max(2, Math.round((r.real / mx) * 100)) : 0}%;background:${r.s.color}"></div>${cov && r.meta ? `<i style="left:${Math.min(99, Math.round((r.meta / mx) * 100))}%" title="meta do plano: ${hh(r.meta)}"></i>` : ""}</div>${r.fora > 0 && r.real ? `<small style="display:block;color:var(--muted);margin-top:2px">${hh(r.fora)} fora do plano</small>` : ""}</div>`;
       })
       .join("");
     if (cov && mT) {

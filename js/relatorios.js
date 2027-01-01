@@ -1859,8 +1859,8 @@ function renderRep() {
          .filter((o) => o.m > 0)
          .sort((a, b) => b.m - a.m)
          .map(
-           (o) =>
-             `<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.s.name)}</span><div class="bar" style="flex:1"><div style="--c:${o.s.color};background:${o.s.color};width:${Math.max(3, Math.round((o.m / d.tot) * 100))}%"></div></div><b>${hh(o.m)}</b></div>`,
+           (o, i) =>
+             `<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span class="sub" style="font-size:.85rem;min-width:1.6em;text-align:right">${i + 1}.</span><span style="width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.s.name)}</span><div class="bar" style="flex:1"><div style="--c:${o.s.color};background:${o.s.color};width:${Math.max(3, Math.round((o.m / d.tot) * 100))}%"></div></div><b>${hh(o.m)}</b></div>`,
          )
          .join("")
      : ""
