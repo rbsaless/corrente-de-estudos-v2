@@ -72,6 +72,11 @@
 .fr{display:flex;gap:8px}
 .fr button{flex:1;min-height:48px;border:1px solid var(--line);background:var(--bg);border-radius:12px;font:800 1.15rem "Bricolage Grotesque","DM Sans",sans-serif;cursor:pointer}
 .fr button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sq .sub{margin:0 0 6px;font-size:.85rem}
+.sq .fr button{min-height:42px}
+.sq2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.frw button{font-size:.82rem;padding:6px 4px;line-height:1.15}
+@media (max-width:420px){.sq2{grid-template-columns:1fr 1fr;gap:8px}.frw{gap:5px}.frw button{font-size:.74rem;min-height:40px}}
 .hlog{font-size:.85rem;color:var(--muted)}.hlog summary{cursor:pointer}.hlog ul{margin:6px 0 0;padding-left:18px}
 .pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .pd{background:var(--bg);border-radius:14px;padding:10px;min-height:90px}

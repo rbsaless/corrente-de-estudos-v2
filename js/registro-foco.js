@@ -227,10 +227,28 @@ $("#sdlg").addEventListener("click", (e) => {
 const FOCUS_OPT =
   '<option value="">Foco</option>' +
   [1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n} ★</option>`).join("");
-function addLog(s, k, m, tm, w, f) {
+/* Captura opcional de fim de sessão, gravada no mesmo registro (S.log):
+   comp = compreensão 1-5, cans = cansaço 1 inteiro/2 normal/3 esgotado,
+   dif = dificuldade 1 fácil/2 no ponto/3 pesado, rev = 1 precisa revisar/0 não.
+   Campo não respondido simplesmente não existe no registro (sessões antigas idem). */
+const sessExtra = (x) => {
+  const o = {},
+    n = (v, max) => {
+      v = Math.round(+v);
+      return v >= 1 && v <= max ? v : 0;
+    };
+  if (!x || typeof x !== "object") return o;
+  if (n(x.comp, 5)) o.comp = n(x.comp, 5);
+  if (n(x.cans, 3)) o.cans = n(x.cans, 3);
+  if (n(x.dif, 3)) o.dif = n(x.dif, 3);
+  if (x.rev === 1 || x.rev === 0) o.rev = x.rev;
+  return o;
+};
+function addLog(s, k, m, tm, w, f, extra) {
   w = (w || "").trim().slice(0, 120);
   f = +f || 0;
-  if (!w && !f) return;
+  const ex = sessExtra(extra);
+  if (!w && !f && !Object.keys(ex).length) return;
   const e = {
     id: "l" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     sid: s.id,
@@ -239,6 +257,7 @@ function addLog(s, k, m, tm, w, f) {
     m: Math.round(m) || 0,
     w,
     f,
+    ...ex,
   };
   (S.log = S.log || []).push(e);
   return e;
@@ -252,7 +271,13 @@ function askSession(s, a, min, tid, cid, unp) {
     h: a.getHours(),
     m: Math.max(1, Math.round(min)),
     f: 0,
+    comp: 0,
+    cans: 0,
+    dif: 0,
+    rev: null,
     tid: tk ? tk.id : "",
+    revTid: tk ? tk.id : "",
+    revDone0: !!(tk && tk.done),
     cid: cid || "",
     u: !!unp,
   };
@@ -260,6 +285,13 @@ function askSession(s, a, min, tid, cid, unp) {
     `<div class="row"><h2 style="margin:0;font-size:1.3rem">Como foi a sessão?</h2></div><p class="sub" style="margin:0">${esc(s.name)} · ${hh(sPend.m)}</p>
  <label>O que estudei<input type="text" id="sess-w" maxlength="120" placeholder="Ex.: Funções do 2º grau, exercícios 1 a 10" value="${tk ? esc(tk.name) : ""}"></label>${tk ? `<label>Concluiu a tarefa “${esc(tk.name)}”?<select id="sess-c"><option value="0">Ainda não</option><option value="1">Sim, concluí</option></select></label>` : ""}
  <div><div class="sub" style="margin:0 0 6px;font-size:.85rem">Concentração (1 = muito dispersa · 5 = foco total)</div><div class="fr" role="group" aria-label="Concentração">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-sf="${n}" aria-pressed="false">${n}</button>`).join("")}</div></div>
+ <div class="sq"><div class="sub">Compreensão (1 = entendi pouco · 5 = entendi tudo)</div><div class="fr" role="group" aria-label="Compreensão">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-sq="comp:${n}" aria-pressed="false">${n}</button>`).join("")}</div></div>
+ <div class="sq2">
+  <div class="sq"><div class="sub">Cansaço ao terminar</div><div class="fr frw" role="group" aria-label="Cansaço">${[[1, "Inteiro"], [2, "Normal"], [3, "Esgotado"]].map(([n, t]) => `<button type="button" data-sq="cans:${n}" aria-pressed="false">${t}</button>`).join("")}</div></div>
+  <div class="sq"><div class="sub">Dificuldade do conteúdo</div><div class="fr frw" role="group" aria-label="Dificuldade do conteúdo">${[[1, "Fácil"], [2, "No ponto"], [3, "Pesado"]].map(([n, t]) => `<button type="button" data-sq="dif:${n}" aria-pressed="false">${t}</button>`).join("")}</div></div>
+ </div>
+ <div class="sq"><div class="sub">Preciso revisar isso?</div><div class="fr frw" role="group" aria-label="Preciso revisar isso">${[[1, "Sim, revisar"], [0, "Não precisa"]].map(([n, t]) => `<button type="button" data-sq="rev:${n}" aria-pressed="false">${t}</button>`).join("")}</div></div>
+ <p class="sub" style="margin:0;font-size:.8rem">Tudo opcional: toque só no que quiser marcar, ou pule.</p>
  <div class="row"><button class="btn" data-sd="skip">Pular</button><button class="btn main" data-sd="save">Salvar</button></div>`;
   if (!$("#sdlg").open) $("#sdlg").showModal();
   setTimeout(() => {
@@ -277,6 +309,18 @@ $("#sdlg").addEventListener("click", (e) => {
     sPend.f = sPend.f === +f.dataset.sf ? 0 : +f.dataset.sf;
     document.querySelectorAll("#sBody [data-sf]").forEach((x) => {
       const on = +x.dataset.sf === sPend.f;
+      x.classList.toggle("on", on);
+      x.setAttribute("aria-pressed", on);
+    });
+    return;
+  }
+  const q = e.target.closest("[data-sq]");
+  if (q && sPend) {
+    const [campo, valor] = q.dataset.sq.split(":"),
+      v = +valor;
+    sPend[campo] = sPend[campo] === v ? (campo === "rev" ? null : 0) : v;
+    document.querySelectorAll(`#sBody [data-sq^="${campo}:"]`).forEach((x) => {
+      const on = +x.dataset.sq.split(":")[1] === sPend[campo];
       x.classList.toggle("on", on);
       x.setAttribute("aria-pressed", on);
     });
@@ -320,15 +364,42 @@ $("#sdlg").addEventListener("click", (e) => {
         String(sPend.h),
         $("#sess-w").value,
         sPend.f,
+        sPend,
       );
       if (lg) {
         if (sPend.u) lg.u = 1;
         else lg.xb = xbCalc(sPend.m);
       }
       if (sPend.f === 5 && sPend.cid) lzBonus(sPend.cid);
+      let revMsg = "";
+      if (sPend.rev === 1 && typeof schedRev === "function") {
+        const tk = (s.topics || []).find((x) => x.id === sPend.revTid),
+          jaAgendou =
+            tk &&
+            !tk.exam &&
+            !sPend.revDone0 &&
+            $("#sess-c") &&
+            $("#sess-c").value === "1";
+        if (!jaAgendou) {
+          schedRev(
+            s,
+            tk
+              ? { ...tk, rv: true }
+              : {
+                  id: lg ? lg.id : "l" + Date.now().toString(36),
+                  name:
+                    ($("#sess-w").value || "").trim().slice(0, 80) ||
+                    "Revisar " + s.name,
+                  rv: true,
+                },
+            sPend.d,
+          );
+          revMsg = " Revisões agendadas (1, 3, 7, 14 e 30 dias).";
+        }
+      }
       save();
       render();
-      toast("Registro salvo.");
+      toast("Registro salvo." + revMsg);
     }
   }
   $("#sdlg").close();
@@ -337,8 +408,10 @@ $("#sdlg").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "sess-w")
     $("#sdlg").querySelector("[data-sd=save]").click();
 });
+const CANS_TXT = ["", "inteiro", "normal", "esgotado"],
+  DIF_TXT = ["", "fácil", "no ponto", "pesado"];
 const lgLine = (x) =>
-  `${bd(x.d).slice(0, 5)}${x.h != null ? " " + p2(x.h) + "h" : ""}${x.m ? " · " + hh(x.m) : ""}${x.w ? " · " + esc(x.w) : ""}${x.f ? " · " + x.f + "/5 ★" : ""}${x.xb > 0 ? " · ⚡+25% XP" : ""}`;
+  `${bd(x.d).slice(0, 5)}${x.h != null ? " " + p2(x.h) + "h" : ""}${x.m ? " · " + hh(x.m) : ""}${x.w ? " · " + esc(x.w) : ""}${x.f ? " · concentração " + x.f + "/5 ★" : ""}${x.comp ? " · compreensão " + x.comp + "/5" : ""}${CANS_TXT[x.cans] ? " · cansaço: " + CANS_TXT[x.cans] : ""}${DIF_TXT[x.dif] ? " · dificuldade: " + DIF_TXT[x.dif] : ""}${x.rev === 1 ? " · 🔁 revisar" : x.rev === 0 ? " · sem revisão" : ""}${x.xb > 0 ? " · ⚡+25% XP" : ""}`;
 const BUCKETS = [
   ["Madrugada (0h–6h)", 0, 6],
   ["Manhã (6h–12h)", 6, 12],

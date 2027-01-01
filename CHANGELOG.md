@@ -1,5 +1,24 @@
 # Changelog
 
+## Fim de sessão: compreensão, cansaço, dificuldade e revisão (2027-01-01)
+
+- A janela "Como foi a sessão?", que já perguntava a concentração
+  ao parar o cronômetro, agora pergunta também, tudo opcional e com
+  um toque cada: compreensão (1 a 5, quanto entendeu), cansaço ao
+  terminar (inteiro, normal ou esgotado), dificuldade do conteúdo
+  (fácil, no ponto ou pesado) e "preciso revisar isso?" (sim/não).
+  Tocar de novo no mesmo botão desmarca; "Pular" continua fechando
+  sem gravar nada.
+- As respostas ficam guardadas junto do registro da sessão e
+  sincronizam como o resto dos dados. Sessões antigas, sem essas
+  respostas, continuam funcionando como sempre. No histórico, a
+  linha da sessão mostra os novos dados quando eles existem.
+- Marcando "Sim, revisar", as revisões espaçadas de sempre
+  (1, 3, 7, 14 e 30 dias) são agendadas para aquela tarefa ou
+  assunto, aparecendo em "Revisar hoje" nos dias certos.
+- Testes em `tests/sessao-captura.test.js`. Sem APK novo: fechar e
+  abrir o aplicativo já pega a versão web nova.
+
 ## Calendário: opção "Somente tarefas sem data" (2026-12-31)
 
 - Novo interruptor "Somente tarefas sem data" na lista lateral de
