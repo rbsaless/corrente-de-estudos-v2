@@ -8,9 +8,16 @@ const wkKeys = (off) => {
   return Array.from({ length: 7 }, (_, i) => fmt(addD(m, i)));
 };
 const keysMin = (keys, s) => keys.reduce((a, k) => a + (s.days[k] || 0), 0);
-const RN = { day: "diário", week: "semanal", month: "mensal", year: "anual" },
-  RU = { day: "dia", week: "semana", month: "mês", year: "ano" },
-  RP = { day: "dias", week: "semanas", month: "meses", year: "anos" };
+const RN = { day: "diário", week: "semanal", month: "mensal", year: "anual", all: "histórico" },
+  RU = { day: "dia", week: "semana", month: "mês", year: "ano", all: "histórico" },
+  RP = { day: "dias", week: "semanas", month: "meses", year: "anos", all: "históricos" };
+const repSeg = (v) =>
+  `<div class="seg" role="group" aria-label="Tipo de relatório">${Object.entries(RN)
+    .map(
+      ([k, l]) =>
+        `<button class="${v === k ? "on" : ""}" data-a="rptype" data-v="${k}">${l[0].toUpperCase() + l.slice(1)}</button>`,
+    )
+    .join("")}</div>`;
 const pKey = (v, P) => v + ":" + P.keys[0];
 /* Retrato das metas: a lista de metas do período atual é copiada a cada render e congela quando o período fecha. */
 const goalsOf = (v, P) => {
@@ -1817,6 +1824,14 @@ function renderRep() {
     el.innerHTML = tabs + planHtml();
     return;
   }
+  /* Histórico: todos os tempos somados, sem navegação de período */
+  if (rV === "all") {
+    el.innerHTML =
+      tabs +
+      `<div class="mgs"><div class="ch"><h2 style="text-transform:none">Resumo histórico</h2><span style="display:flex;gap:6px;flex-wrap:wrap">${repSeg(rV)}</span></div></div>` +
+      (typeof rhHtml === "function" ? rhHtml() : "");
+    return;
+  }
   const lk = wkKeys(-1)[0];
   if (rV === "week" && rOff === -1 && S.repSeen !== lk) {
     S.repSeen = lk;
@@ -1835,14 +1850,7 @@ function renderRep() {
   const ym = v === "year" ? yearMet(d) : null,
     ta =
       'style="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;color:var(--ink);font:inherit"';
-  const seg = `<div class="seg" role="group" aria-label="Tipo de relatório">${Object.entries(
-    RN,
-  )
-    .map(
-      ([k, l]) =>
-        `<button class="${v === k ? "on" : ""}" data-a="rptype" data-v="${k}">${l[0].toUpperCase() + l.slice(1)}</button>`,
-    )
-    .join("")}</div>`;
+  const seg = repSeg(v);
   const gc = (o) =>
     `<div class="mgc${o.i.ok ? " ok" : ""}" style="--c:${o.i.s ? o.i.s.color : "var(--flame)"}"><div class="mgh"><div class="mgt">${goalLabel(o.g)}</div><span class="pct">${o.i.pct}%</span></div><div class="mgb"><div class="bar"><div style="width:${Math.min(100, o.i.pct)}%"></div></div></div></div>`;
   el.innerHTML =
@@ -1881,7 +1889,8 @@ document.addEventListener("click", (e) => {
     renderRep();
   } else if (a === "rptab") {
     const n = b.dataset.v;
-    if (rTab === "rel" && n === "hist") {
+    if (rTab === "rel" && n === "hist" && rV !== "all") {
+      /* "all" é a visão Histórico do Resumo; a aba Histórico usa dia/semana/mês/ano */
       hV = rV;
       hOff = rOff;
     } else if (rTab === "hist" && n === "rel") {

@@ -1,5 +1,22 @@
 # Changelog
 
+## Resumo: visão Histórico (2027-01-01)
+
+- O Acompanhar - Resumo ganhou a visão "Histórico", ao lado de
+  diário, semanal, mensal e anual: todos os tempos somados, sem
+  navegação de período.
+- No topo: tempo total, dias com estudo, média por dia com
+  estudo, maior sequência e primeiro/último registro.
+- Classificação geral numerada com todas as matérias com pelo
+  menos 1 minuto estudado, arquivadas incluídas, com tempo e
+  porcentagem do total.
+- Evolução ano a ano, recordes de dia/semana/mês/ano, onde você
+  é mais focado (concentração média por mês do ano e por dia da
+  semana, somando todos os anos) e mapa de calor histórico
+  ano × mês.
+- Sem projeção, comparação com ano anterior, meta do plano ou
+  dicas: histórico só retrata a trajetória.
+
 ## Resumo: posições numeradas (2027-01-01)
 
 - A lista do "Planejado × realizado por matéria" agora
