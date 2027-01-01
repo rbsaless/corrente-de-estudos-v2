@@ -1546,7 +1546,7 @@ function stkSets() {
     std = new Set();
   S.subjects.forEach((s) =>
     Object.keys(s.days).forEach((d) => {
-      if (d > k.zeroAt && stkQ(d)) std.add(d);
+      if (d > k.zeroAt && (stkQ(d) || (d >= "2026-12-28" && d < fmt(now()) && stkTot(d) >= 60))) std.add(d); /* dia passado com 60+ contou pela regra da queda */
     }),
   );
   /* Dia com queda de nível conta na streak como dia cumprido. */
