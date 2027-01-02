@@ -168,23 +168,9 @@ html:root[data-skin="lockin"] #lock-hero{
 .lh-bar{height:4px;background:#1c1c1c;margin-top:16px}
 .lh-bar i{display:block;height:100%;background:#fff}
 
-/* LOCK IN — estrutura alternativa da tela inicial (teste) */
-html:root[data-skin="lockin"] #home{display:grid;gap:14px;grid-template-columns:1fr 1fr;align-items:start}
-html:root[data-skin="lockin"] #lock-hero{grid-column:1/-1;padding:26px 22px;margin:0}
-html:root[data-skin="lockin"] .lh-phrase{font-size:clamp(1.9rem,6vw,3.2rem)}
-html:root[data-skin="lockin"] .lh-nums b{font-size:2.6rem}
-html:root[data-skin="lockin"] #home>header{grid-column:1;background:#0d0d0d;border:1px solid #2b2b2b;border-radius:4px;padding:16px 18px;margin:0}
-html:root[data-skin="lockin"] #home>header h1{font-size:1.05rem;letter-spacing:.18em}
-html:root[data-skin="lockin"] #tm-home{grid-column:2}
-html:root[data-skin="lockin"] #lzp,html:root[data-skin="lockin"] #chb,html:root[data-skin="lockin"] #panel,html:root[data-skin="lockin"] #htk{grid-column:1/-1}
+/* LOCK IN — tela inicial limpa e direta (teste) */
+html:root[data-skin="lockin"] #lock-hero{padding:22px;margin:0 0 14px}
+html:root[data-skin="lockin"] .lh-phrase{font-size:clamp(1.6rem,5vw,2.4rem)}
+html:root[data-skin="lockin"] #home>header{background:transparent;border:0;padding:4px 2px;margin-bottom:10px}
+html:root[data-skin="lockin"] #home>header h1{font-size:1rem;letter-spacing:.18em}
 html:root[data-skin="lockin"] #sum{display:none}
-@media(max-width:760px){
-  html:root[data-skin="lockin"] #home{grid-template-columns:1fr}
-  html:root[data-skin="lockin"] #home>header,html:root[data-skin="lockin"] #tm-home{grid-column:1/-1}
-  html:root[data-skin="lockin"] #tm-home{order:-1}
-}
-html:root[data-skin="lockin"] #lock-hero{position:relative;overflow:hidden}
-html:root[data-skin="lockin"] #lock-hero::after{content:"LOCK IN LOCK IN LOCK IN LOCK IN";position:absolute;right:-10px;bottom:-18px;font-size:3.4rem;font-weight:900;letter-spacing:.05em;color:transparent;-webkit-text-stroke:1px #262626;white-space:nowrap;pointer-events:none}
-.lh-nums>div{border:1px solid #2b2b2b;padding:12px 16px;min-width:120px}
-.lh-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;position:relative;z-index:1}
-.lh-list span{border:1px solid #fff;padding:6px 12px;font-size:.72rem;font-weight:800;letter-spacing:.18em}
