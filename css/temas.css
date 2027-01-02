@@ -169,11 +169,17 @@ html:root[data-skin="lockin"] #lock-hero{
 .lh-bar i{display:block;height:100%;background:#fff}
 
 /* LOCK IN — estrutura alternativa da tela inicial (teste) */
-html:root[data-skin="lockin"] #home{display:flex;flex-direction:column}
-html:root[data-skin="lockin"] #lock-hero{order:-3;padding:26px 22px}
+html:root[data-skin="lockin"] #home{display:grid;gap:14px;grid-template-columns:1fr 1fr;align-items:start}
+html:root[data-skin="lockin"] #lock-hero{grid-column:1/-1;padding:26px 22px;margin:0}
 html:root[data-skin="lockin"] .lh-phrase{font-size:clamp(1.9rem,6vw,3.2rem)}
 html:root[data-skin="lockin"] .lh-nums b{font-size:2.6rem}
-html:root[data-skin="lockin"] #home>header{order:-2;background:#0d0d0d;border:1px solid #2b2b2b;border-radius:4px;padding:16px 18px;margin-bottom:14px}
-html:root[data-skin="lockin"] #home>header h1{font-size:1.15rem;letter-spacing:.18em}
-html:root[data-skin="lockin"] #tm-home{order:-1}
+html:root[data-skin="lockin"] #home>header{grid-column:1;background:#0d0d0d;border:1px solid #2b2b2b;border-radius:4px;padding:16px 18px;margin:0}
+html:root[data-skin="lockin"] #home>header h1{font-size:1.05rem;letter-spacing:.18em}
+html:root[data-skin="lockin"] #tm-home{grid-column:2}
+html:root[data-skin="lockin"] #lzp,html:root[data-skin="lockin"] #chb,html:root[data-skin="lockin"] #panel,html:root[data-skin="lockin"] #htk{grid-column:1/-1}
 html:root[data-skin="lockin"] #sum{display:none}
+@media(max-width:760px){
+  html:root[data-skin="lockin"] #home{grid-template-columns:1fr}
+  html:root[data-skin="lockin"] #home>header,html:root[data-skin="lockin"] #tm-home{grid-column:1/-1}
+  html:root[data-skin="lockin"] #tm-home{order:-1}
+}
