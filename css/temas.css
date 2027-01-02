@@ -141,3 +141,29 @@ html:root[data-skin="dharma"] #cfg .cg-tabs button.on,
 html:root[data-skin="dharma"] .cg-chip.on{background:#6bff8a;border-color:#6bff8a;color:#06210f}
 html:root[data-skin="dharma"] ::selection{background:#6bff8a;color:#06210f}
 html:root[data-skin="dharma"] input[type=checkbox]{accent-color:#6bff8a}
+
+/* ============================================================
+   LOCK IN — preto e branco, caixa alta, bordas retas.
+   ============================================================ */
+html:root[data-skin="lockin"]{
+  --bg:#000;--surface:#0d0d0d;--ink:#fff;--muted:#9a9a9a;--line:#2b2b2b;--track:#1c1c1c;
+  --flame:#fff;--cal-acc:#fff;--cal-acc-tx:#000;
+  color-scheme:dark;
+}
+html:root[data-skin="lockin"] body{background:#000;font-family:"Archivo","DM Sans",system-ui,sans-serif}
+html:root[data-skin="lockin"] h1,html:root[data-skin="lockin"] h2,html:root[data-skin="lockin"] h3{
+  text-transform:uppercase;letter-spacing:.04em;font-weight:900}
+html:root[data-skin="lockin"] :is(.card,.mgs,.add,.cal,dialog,.sk-c,.btn){border-radius:4px}
+html:root[data-skin="lockin"] .btn.main{background:#fff;color:#000;border-color:#fff;font-weight:800;text-transform:uppercase}
+html:root[data-skin="lockin"] dialog::backdrop{background:rgba(0,0,0,.85)}
+#lock-hero{display:none}
+html:root[data-skin="lockin"] #lock-hero{
+  display:block;background:#000;border:1px solid #2b2b2b;border-radius:4px;
+  padding:18px;margin:0 0 18px;color:#fff}
+.lh-top{display:flex;justify-content:space-between;font-size:.75rem;font-weight:700;letter-spacing:.25em;color:#9a9a9a}
+.lh-phrase{font-size:clamp(1.4rem,4vw,2.2rem);font-weight:900;text-transform:uppercase;line-height:1.15;margin:14px 0 18px}
+.lh-nums{display:flex;gap:28px;flex-wrap:wrap}
+.lh-nums b{display:block;font-size:2rem;font-weight:900;line-height:1}
+.lh-nums small{font-size:.65rem;font-weight:700;letter-spacing:.2em;color:#9a9a9a}
+.lh-bar{height:4px;background:#1c1c1c;margin-top:16px}
+.lh-bar i{display:block;height:100%;background:#fff}
