@@ -183,3 +183,8 @@ html:root[data-skin="lockin"] #sum{display:none}
   html:root[data-skin="lockin"] #home>header,html:root[data-skin="lockin"] #tm-home{grid-column:1/-1}
   html:root[data-skin="lockin"] #tm-home{order:-1}
 }
+html:root[data-skin="lockin"] #lock-hero{position:relative;overflow:hidden}
+html:root[data-skin="lockin"] #lock-hero::after{content:"LOCK IN LOCK IN LOCK IN LOCK IN";position:absolute;right:-10px;bottom:-18px;font-size:3.4rem;font-weight:900;letter-spacing:.05em;color:transparent;-webkit-text-stroke:1px #262626;white-space:nowrap;pointer-events:none}
+.lh-nums>div{border:1px solid #2b2b2b;padding:12px 16px;min-width:120px}
+.lh-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;position:relative;z-index:1}
+.lh-list span{border:1px solid #fff;padding:6px 12px;font-size:.72rem;font-weight:800;letter-spacing:.18em}

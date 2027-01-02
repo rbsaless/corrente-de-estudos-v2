@@ -251,7 +251,8 @@
       '<div><b>' + todayMin + '</b><small>MIN HOJE</small></div>' +
       '<div><b>' + pct + '%</b><small>DO ANO PASSOU</small></div>' +
       "</div>" +
-      '<div class="lh-bar"><i style="width:' + pct.replace(",", ".") + '%"></i></div>';
+      '<div class="lh-bar"><i style="width:' + pct.replace(",", ".") + '%"></i></div>' +
+      '<div class="lh-list"><span>ESTUDAR</span><span>TREINAR</span><span>LER</span><span>SEM ROLAR TELA</span><span>REPETIR AMANHÃ</span></div>';
   }
 
   /* ---------- encaixe ---------- */
