@@ -21,6 +21,17 @@
       font: "https://fonts.googleapis.com/css2?family=Bowlby+One&display=swap",
     },
     {
+      id: "lockin",
+      e: "🔒",
+      n: "Lock In",
+      d: "Preto e branco, caixa alta, bordas retas. Frase do dia e números grandes na tela inicial. Sem distração. Só executar.",
+      p: 500,
+      sw: ["#000000", "#111111", "#333333", "#888888", "#ffffff"],
+      pv: "linear-gradient(180deg,#000,#1a1a1a)",
+      band: "none",
+      font: "https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&display=swap",
+    },
+    {
       id: "dharma",
       e: "📟",
       n: "Iniciativa Dharma",
@@ -209,6 +220,40 @@
     else if (a === "off") off();
   });
 
+  /* ---------- faixa Lock In na tela inicial ---------- */
+  const PHRASES = [
+    "A maioria desiste em janeiro. Não seja a maioria.",
+    "Mesma lista amanhã. Esse é o segredo inteiro.",
+    "Melhorar 1% hoje. Repetir amanhã.",
+    "Sem atualizações. Eles vão ver o resultado.",
+    "Cabeça baixa. Executando.",
+    "Todo ano parece igual até você quebrar o padrão.",
+    "Menos ruído. Mais trabalho.",
+  ];
+  function hero() {
+    const el = document.getElementById("lock-hero");
+    if (!el) return;
+    const on = document.documentElement.dataset.skin === "lockin";
+    el.hidden = !on;
+    if (!on) return;
+    const now = new Date(),
+      start = new Date(now.getFullYear(), 0, 0),
+      doy = Math.floor((now - start) / 864e5),
+      pct = (doy / 365 * 100).toFixed(1).replace(".", ",");
+    let streak = 0, todayMin = 0;
+    try { streak = gstreak(); } catch (e) {}
+    try { todayMin = stkTot(fmt(now)); } catch (e) {}
+    el.innerHTML =
+      '<div class="lh-top"><span>LOCK IN</span><span>DIA ' + doy + "/365</span></div>" +
+      '<div class="lh-phrase">' + PHRASES[doy % PHRASES.length] + "</div>" +
+      '<div class="lh-nums">' +
+      '<div><b>' + streak + '</b><small>DIAS DE STREAK</small></div>' +
+      '<div><b>' + todayMin + '</b><small>MIN HOJE</small></div>' +
+      '<div><b>' + pct + '%</b><small>DO ANO PASSOU</small></div>' +
+      "</div>" +
+      '<div class="lh-bar"><i style="width:' + pct.replace(",", ".") + '%"></i></div>';
+  }
+
   /* ---------- encaixe ---------- */
   const _r = render;
   render = function () {
@@ -217,7 +262,9 @@
     } catch (e) {
       console.error("Temas:", e);
     }
-    return _r.apply(this, arguments);
+    const r = _r.apply(this, arguments);
+    try { hero(); } catch (e) {}
+    return r;
   };
   window.addEventListener("hashchange", () => {
     try {
